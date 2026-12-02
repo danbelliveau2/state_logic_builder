@@ -87,6 +87,9 @@ const JOB = {
     [/^L2_S1[23]_InsertRobot$/, [140, 140, 12, 'L2_S06_InsertRobot (Jason v0.13): S08_EpsonRobotPNP + S03 one-sensor cylinder + S04 load cell judge and ConsecFails +25 %; latches = force-watch memories (3) + tracking']],
     [/^L2_S1[23]_YSiteGripper$/, [75, 65, 0, 'L2_S06_SoftCapGripper less the nest opener and the held-cap memory: S03_PartLoad pneumatics for a slide and a gripper (~35 tags / 32 rungs) + state engine block +25 %']],
     [/^L2_S1[23]_Dispenser$/, [90, 75, 2, 'L2_S06_Dispenser clone: S10_FlexFeedConveyor follower half (~60 tags / 55 rungs) + Dosaset handshake (~15 / 12) +25 %']],
+    // 1163 L2S11 + transfer conveyor pick (2026-12-02): the L2S10 two-head form on one axis with pneumatic heads; the escapement form without a shuttle
+    [/^L2_S11_MacaroniLoadPNP$/, [220, 200, 16, 'L2_S10 two-head tracked form on one axis (S05_ServoPNP one axis ~100 tags / 95 rungs) + S03 pneumatics for two heads of Z, rotary, nest opener, gripper (~70 / 50) + per-side tracking (~20 / 15) +25 %; latches = held-part memories, the pick-pass memory, single step']],
+    [/^TC_PalletPick$/, [130, 110, 2, 'L2_S04_SpikeEscapement pneumatic half: S03 one-sensor lifts, sensorless escapements by delay (~45 tags / 35 rungs) + L2_S01 photoeye debounce (~8 / 4) + state engine block +25 %']],
   ],
 
   // Task schedule this job must satisfy. heatStationPrograms: [] when a job has no heaters.

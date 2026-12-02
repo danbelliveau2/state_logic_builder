@@ -194,8 +194,25 @@ function deriveDevices(xml) {
 }
 
 const ARTIFACT_CLASSES = new Set(['cross-program-artifact', 'validator-vocabulary', 'module-ref']);
-function classify(msg, moduleNames) {
+/** Program-scoped tag name → the set of programs that declare it (controller tags are scoped '' ). */
+function tagScopesOf(xml) {
+  const m = new Map();
+  const add = (name, scope) => { if (!m.has(name)) m.set(name, new Set()); m.get(name).add(scope); };
+  for (const p of xml.matchAll(/<Program\b[^>]*\bName="([^"]+)"[\s\S]*?<\/Program>/g)) for (const t of ((p[0].match(/<Tags>([\s\S]*?)<\/Tags>/) || [])[1] || '').matchAll(/<Tag\s[^>]*?\bName="([^"]+)"/g)) add(t[1], p[1]);
+  const ctrl = (xml.match(/<\/DataTypes>[\s\S]*?<Tags>([\s\S]*?)<\/Tags>/) || [])[1] || '';
+  for (const t of ctrl.matchAll(/<Tag\s[^>]*?\bName="([^"]+)"/g)) add(t[1], '');
+  return m;
+}
+function classify(msg, moduleNames, tagScopes) {
   if (/^(Flow order|Motion trigger shape|R02 (rung )?order)/i.test(msg)) return 'cross-program-artifact';
+  // deriveDevices keys devices by bare name across the whole file: a pneumatic ZAxisUpstream in one program and a servo
+  // ZAxisUpstream in another collide. When the q_ output and the servo tags live in different programs it is not a defect.
+  const wf = tagScopes && msg.match(/^Wrong tag family: (q_(?:Extend|Retract|Close|Open|Vent|Engage|Disengage)([A-Za-z0-9_]+)) is a pneumatic-style/);
+  if (wf) {
+    const q = tagScopes.get(wf[1]) || new Set();
+    const servo = new Set([...(tagScopes.get('iq_' + wf[2]) || []), ...(tagScopes.get('HMI_' + wf[2]) || [])]);
+    if (q.size && servo.size && ![...q].some((s) => servo.has(s) || s === '')) return 'cross-program-artifact';
+  }
   // Module I/O ParameterConnection endpoints (Local:3:I.Pt00.Data) are resolved against <Modules> before classification
   // (resolveModuleIoConnections) — any ParameterConnection finding that reaches here is a real defect.
   const unk = msg.match(/^Unknown instruction "([^"]+)"/);
@@ -263,7 +280,8 @@ const newErrPlain = multisetDiffNorm(plainT.errors, plainB.errors);
 const newWarnPlain = multisetDiffNorm(plainT.warnings, plainB.warnings);
 const newErrDev = multisetDiffNorm(devsT.errors, devsB.errors);
 const newWarnDev = multisetDiffNorm(devsT.warnings, devsB.warnings);
-const classed = (list) => list.map((e) => ({ class: classify(e, modNames), error: e }));
+const tagScopes = tagScopesOf(target);
+const classed = (list) => list.map((e) => ({ class: classify(e, modNames, tagScopes), error: e }));
 report.newVsBaseline = {
   errors: classed(newErrPlain), warnings: newWarnPlain,
   deviceAuditErrors: classed(multisetDiffNorm(newErrDev, newErrPlain)), deviceAuditWarnings: multisetDiffNorm(newWarnDev, newWarnPlain),
