@@ -93,6 +93,8 @@ const JOB = {
     // 1163 transfer conveyor place / return ends (2026-12-03): the TC_PalletPick form + one PowerFlex 525 belt in the L2_S01 Dereeler form
     [/^TC_PalletPlace$/, [150, 120, 6, 'TC_PalletPick (~110 tags / 90 rungs) + L2_S01 Dereeler payout VFD (~8 tags / 7 rungs) +25 %; latches = PalletLowered / PalletLoaded seat memories (PickPassB form), the belt manual latch (Dereeler form)']],
     [/^TC_PalletReturn$/, [150, 120, 4, 'TC_PalletPlace without the lift; latches = PalletRaised seat memory, the belt manual latch']],
+    // 1163 transfer conveyor unload pick and place (2026-12-03): the L2S11 head form with one head, five X positions and no tracking
+    [/^TC_UnloadPNP$/, [190, 165, 16, 'L2_S11_MacaroniLoadPNP one head: S05_ServoPNP one axis (~100 tags / 95 rungs) + S03 pneumatics for Z, nest opener, two grippers (~35 / 25) + vision / robot / place handshakes (~15 / 10) +25 %; latches = held-part and failed-part memories per gripper, the storage gripper selector, the pallet-loaded handshake']],
   ],
 
   // Task schedule this job must satisfy. heatStationPrograms: [] when a job has no heaters.

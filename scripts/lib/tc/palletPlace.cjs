@@ -25,7 +25,9 @@ const liftSet = '[XIC(PlacePalletLiftRetracted) ,XIC(PlacePalletLiftExtended) XI
 const holdLift = 'XIC(PalletAtProcessPositionOn) XIO(PlacePalletLiftRetracted)';
 const dropLift = '[XIO(PalletAtProcessPositionOn) ,XIC(PlacePalletLiftRetracted) ]';
 
-function build({ S01, DER, PREFIX, STA }) {
+// UNLOAD: '\\TC_UnloadPNP.' once the unload pick and place exists - its p_PalletLoaded / p_PnpClearOfPlace are read as direct references
+// in R01 (the TC_PalletPick form, Jason 2026-12-03) and the two input parameters go; undefined = the 0.19 form with the inputs declared.
+function build({ S01, DER, PREFIX, STA, UNLOAD }) {
   const stateComments = { ...C.baseStates,
     4: 'Start Of Sequence', 7: 'Wait For Pallet At Escapement', 10: 'Release The Pallet', 13: 'Extend The Escapement', 16: 'Lower The Pallet', 19: 'Return The Shift Y', 22: 'Raise The Place Lift',
     25: 'Wait For Pallet Loaded', 28: 'Lower The Place Lift', 31: 'Wait For Infeed Conveyor Clear', 34: 'Push The Pallet Out', 37: 'Shift X Dwell', 40: 'Return The Shift X', [CC]: 'Cycle Complete',
@@ -39,7 +41,7 @@ function build({ S01, DER, PREFIX, STA }) {
     H.boolTag('i_PalletAtEscapement', { usage: 'Input', desc: 'Pallet At Escapement' }), H.boolTag('i_PalletAtProcessPosition', { usage: 'Input', desc: 'Pallet At Process Position' }),
     H.boolTag('i_PalletShiftXRetracted', { usage: 'Input', desc: 'Pallet Shift X Retracted' }), H.boolTag('i_PalletShiftYExtended', { usage: 'Input', desc: 'Pallet Shift Y Extended' }), H.boolTag('i_PalletShiftYRetracted', { usage: 'Input', desc: 'Pallet Shift Y Retracted' }),
     H.boolTag('i_PlacePalletLiftRetracted', { usage: 'Input', desc: 'Place Pallet Lift Lowered' }), H.boolTag('i_InfeedHighLevel', { usage: 'Input', desc: 'Infeed Conveyor High Level' }),
-    H.boolTag('i_PalletLoaded', { usage: 'Input', desc: 'Pallet Loaded By The PNP' }), H.boolTag('i_PnpClearOfPlace', { usage: 'Input', desc: 'PNP Clear Of The Place' }),
+    ...(UNLOAD ? [] : [H.boolTag('i_PalletLoaded', { usage: 'Input', desc: 'Pallet Loaded By The PNP' }), H.boolTag('i_PnpClearOfPlace', { usage: 'Input', desc: 'PNP Clear Of The Place' })]),
     H.boolTag('q_ExtendDownstreamEscapement', { usage: 'Output', desc: 'Extend Downstream Escapement' }), H.boolTag('q_RetractDownstreamEscapement', { usage: 'Output', desc: 'Retract Downstream Escapement' }),
     H.boolTag('q_ExtendPalletShiftX', { usage: 'Output', desc: 'Extend Pallet Shift X' }), H.boolTag('q_RetractPalletShiftX', { usage: 'Output', desc: 'Retract Pallet Shift X' }),
     H.boolTag('q_ExtendPalletShiftY', { usage: 'Output', desc: 'Extend Pallet Shift Y' }), H.boolTag('q_RetractPalletShiftY', { usage: 'Output', desc: 'Retract Pallet Shift Y' }),
@@ -62,8 +64,8 @@ function build({ S01, DER, PREFIX, STA }) {
   const R00 = [['Subroutine Calls', 'JSR(R01_Inputs,0);'], ['', 'JSR(R02_StateTransitions,0);'], ['', 'JSR(R03_StateLogic,0);'], ['', 'JSR(R20_Alarms,0);']];
   const R01 = [
     ['Station Number', 'MOVE(' + STA + ',StaNum);'],
-    ['Unload pick and place: pallet loaded, head clear of the place', 'XIC(i_PalletLoaded)OTE(PnpPalletLoaded);'],
-    ['', 'XIC(i_PnpClearOfPlace)OTE(PnpClear);'],
+    ['Unload pick and place: pallet loaded, head clear of the place', 'XIC(' + (UNLOAD ? UNLOAD + 'p_PalletLoaded' : 'i_PalletLoaded') + ')OTE(PnpPalletLoaded);'],
+    ['', 'XIC(' + (UNLOAD ? UNLOAD + 'p_PnpClearOfPlace' : 'i_PnpClearOfPlace') + ')OTE(PnpClear);'],
     ['Pallet and belt sensors', B.debounce('PalletAtEscapement')],
     ['', B.debounce('PalletAtProcessPosition')],
     ['', B.debounce('InfeedHighLevel')],
