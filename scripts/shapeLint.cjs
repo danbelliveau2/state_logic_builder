@@ -90,6 +90,9 @@ const JOB = {
     // 1163 L2S11 + transfer conveyor pick (2026-12-02): the L2S10 two-head form on one axis with pneumatic heads; the escapement form without a shuttle
     [/^L2_S11_MacaroniLoadPNP$/, [220, 200, 16, 'L2_S10 two-head tracked form on one axis (S05_ServoPNP one axis ~100 tags / 95 rungs) + S03 pneumatics for two heads of Z, rotary, nest opener, gripper (~70 / 50) + per-side tracking (~20 / 15) +25 %; latches = held-part memories, the pick-pass memory, single step']],
     [/^TC_PalletPick$/, [130, 110, 2, 'L2_S04_SpikeEscapement pneumatic half: S03 one-sensor lifts, sensorless escapements by delay (~45 tags / 35 rungs) + L2_S01 photoeye debounce (~8 / 4) + state engine block +25 %']],
+    // 1163 transfer conveyor place / return ends (2026-12-03): the TC_PalletPick form + one PowerFlex 525 belt in the L2_S01 Dereeler form
+    [/^TC_PalletPlace$/, [150, 120, 6, 'TC_PalletPick (~110 tags / 90 rungs) + L2_S01 Dereeler payout VFD (~8 tags / 7 rungs) +25 %; latches = PalletLowered / PalletLoaded seat memories (PickPassB form), the belt manual latch (Dereeler form)']],
+    [/^TC_PalletReturn$/, [150, 120, 4, 'TC_PalletPlace without the lift; latches = PalletRaised seat memory, the belt manual latch']],
   ],
 
   // Task schedule this job must satisfy. heatStationPrograms: [] when a job has no heaters.
