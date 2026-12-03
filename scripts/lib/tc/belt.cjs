@@ -4,12 +4,12 @@
 const H = require('../l5xBuild.cjs');
 const { st } = H;
 
-// belt tags: drive parameters cloned from the Dereeler payout, speed setpoint, frequency, manual latch, run bit, fault timer, high-level photoeye
+// belt tags: drive parameters cloned from the Dereeler payout, speed setpoint, frequency, manual latch, run bit, fault timers, high-level photoeye
 function beltTags(DER, S01, name, label, hz) {
   return [
     H.copyTag(DER, 'i_PayoutA', 'i_' + name, label + ' VFD'), H.copyTag(DER, 'q_PayoutA', 'q_' + name, label + ' VFD'),
     H.dintTag('HMI_' + name + 'Speed', hz, { desc: label + ' Speed Hz' }), H.dintTag(name + 'Frequency', 0, { desc: label + ' Freq 0.01 Hz' }),
-    H.boolTag(name + 'ManLatch'), H.boolTag('Run' + name), H.timerTag('AlarmTimer' + name + 'Fault', 1000, 'Alarm Timer'),
+    H.boolTag(name + 'ManLatch'), H.boolTag('Run' + name), H.timerTag('AlarmTimer' + name + 'Fault', 1000, 'Alarm Timer'), H.timerTag('AlarmTimer' + name + 'NotRunning', 3000, 'Alarm Timer'),
   ];
 }
 // R03: forward + frequency, fault clear, manual run latch, run while the cycle runs, start / stop
@@ -24,9 +24,10 @@ function beltRungs(name, label, momRun, momStop) {
     ['', 'XIO(Run' + name + ')OTE(q_' + name + '.Stop);'],
   ];
 }
-// R20: drive faulted (sealed, 1 s), belt full (warning on the high-level photoeye)
+// R20: drive faulted (sealed, 1 s), commanded to run and not running (sealed, 3 s - Jason 2026-12-03), belt full (warning on the high-level photoeye)
 const beltFaultAlarm = (i, name, ons) => H.sealedAlarm(i, 'XIC(SafetyOK) XIC(i_' + name + '.Faulted) TON(AlarmTimer' + name + 'Fault,?,?) XIC(AlarmTimer' + name + 'Fault.DN)', ons);
-const beltFullAlarm = (i, highLevel, ons) => H.warnAlarm(i, 'XIC(' + highLevel + ')', ons);
+const beltNotRunningAlarm = (i, name, ons) => H.sealedAlarm(i, 'XIC(Run' + name + ') XIO(i_' + name + '.Active) TON(AlarmTimer' + name + 'NotRunning,?,?) XIC(AlarmTimer' + name + 'NotRunning.DN)', ons);
+const beltFullAlarm = (i, highLevel, ons) => H.warnAlarm(i, 'XIC(' + highLevel + 'On)', ons);
 
 // device output rung: auto seal-in bracket, manual momentary bracket with its own permissive
 const devRung = (out, onStates, sealOff, momOn, momOff, manualPerm = '') =>
@@ -37,6 +38,8 @@ const twoSensor = (dev, dir, opp) => 'XIC(i_' + dev + dir + ')XIO(i_' + dev + op
 const oneSensorNear = (dev) => 'XIC(i_' + dev + 'Retracted)XIC(q_Retract' + dev + ')XIO(q_Extend' + dev + ')OTE(' + dev + 'Retracted);';
 const oneSensorFar = (dev) => 'XIO(i_' + dev + 'Retracted)XIC(q_Extend' + dev + ')XIO(q_Retract' + dev + ')TON(' + dev + 'ExtendedDelay,?,?)XIC(' + dev + 'ExtendedDelay.DN)OTE(' + dev + 'Extended);';
 const noSensor = (dev, dir) => { const c = dir === 'Extended' ? 'Extend' : 'Retract', o = dir === 'Extended' ? 'Retract' : 'Extend'; return 'XIC(q_' + c + dev + ')XIO(q_' + o + dev + ')TON(' + dev + dir + 'Delay,?,?)XIC(' + dev + dir + 'Delay.DN)OTE(' + dev + dir + ');'; };
-const debounce = (name) => 'AOI_Debounce(' + name + 'Debounce,i_' + name + ',100,100)XIC(' + name + 'Debounce.On)OTE(' + name + ');';
+// a debounced photoeye is two bits, On and Off, off one AOI_Debounce (Jason 2026-12-03, his 0.19 return): waits for clear use XIC(XOff), presence XIC(XOn)
+const debounce = (name) => 'AOI_Debounce(' + name + 'Debounce,i_' + name + ',100,100)[XIC(' + name + 'Debounce.On) OTE(' + name + 'On) ,XIC(' + name + 'Debounce.Off) OTE(' + name + 'Off) ];';
+const debounceTags = (S01, name, desc) => [H.copyTag(S01, 'TubeALoadedDebounce', name + 'Debounce', desc), H.boolTag(name + 'On'), H.boolTag(name + 'Off')];
 
-module.exports = { beltTags, beltRungs, beltFaultAlarm, beltFullAlarm, devRung, twoSensor, oneSensorNear, oneSensorFar, noSensor, debounce, st };
+module.exports = { beltTags, beltRungs, beltFaultAlarm, beltNotRunningAlarm, beltFullAlarm, devRung, twoSensor, oneSensorNear, oneSensorFar, noSensor, debounce, debounceTags, st };
