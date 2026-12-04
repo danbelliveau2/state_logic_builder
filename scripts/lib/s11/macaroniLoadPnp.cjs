@@ -142,7 +142,7 @@ function build({ S01, S04, S05, TRK, PREFIX, STA, STAPRE }) {
   const sideDone = (s) => '[XIO(PalletReady' + s + ') ,XIC(Lockout' + s + ') ,XIC(DryRun' + s + ') ,XIO(CycleStationB' + s + ') ]';
   const R03 = [
     ...C.r03Head('XIC(iq_XAxis.ServoActionStatus)XIC(iq_XAxis.AxisHomedStatus)', ['A', 'B'], true),
-    ['Actuators Safe For Index: both heads up, or the X axis over the pallets', '[' + bothZUp + ' ,XIC(iq_XAxis.AxisHomedStatus) [XIC(XAxisPickA.InPos) ,XIC(XAxisPickB.InPos) ] ]OTE(q_ActuatorsSafe);'],
+    ['Actuators Safe For Index: both heads up, or the X axis over the pallets', '[' + bothZUp + ' ,XIC(iq_XAxis.AxisHomedStatus) CMP(iq_XAxis.ActualPosition > HMI_XAxis.Parameters.Positions[0] - 1) ]OTE(q_ActuatorsSafe);'],
     ['Pause Request To Indexer: waiting for pallets', 'XIC(Alarm[0].Active)OTE(q_Pause);'],
     ['Heads working this cycle: a nest with a part, not locked out, a pallet with parts for it; an attempt without a result (restart) counts', work('Upstream')],
     ['', work('Downstream')],
@@ -154,7 +154,7 @@ function build({ S01, S04, S05, TRK, PREFIX, STA, STAPRE }) {
     ['Set Part Tracking If Station Or Side Is Locked Out', 'XIC(' + C.IDX + 'q_WaitStationsComplete)[XIC(Status.State[99]) ,XIC(LockoutUpstream) ]XIC(' + NEST('Upstream') + '.PartStatus.PartLoaded)OTL(' + trk('Upstream', 'Lockout') + ');'],
     ['', 'XIC(' + C.IDX + 'q_WaitStationsComplete)[XIC(Status.State[99]) ,XIC(LockoutDownstream) ]XIC(' + NEST('Downstream') + '.PartStatus.PartLoaded)OTL(' + trk('Downstream', 'Lockout') + ');'],
     ['Station Complete', 'XIC(' + C.IDX + 'q_WaitStationsComplete)' + SIDES.map((s) => '[XIC(CycleStationB' + s + ') [XIC(' + trk(s, 'Success') + ') ,XIC(' + trk(s, 'Failure') + ') ,XIC(' + trk(s, 'Lockout') + ') ] ,XIO(CycleStationB' + s + ') ]').join('') + 'OTE(q_StationComplete);'],
-    ['Handshake to the transfer conveyor: both heads up, or the X axis over the nests', '[' + bothZUp + ' ,XIC(iq_XAxis.AxisHomedStatus) XIC(XAxisPlace.InPos) ]OTE(p_PnpClearOfPick);'],
+    ['Handshake to the transfer conveyor: both heads up, or the X axis over the nests', '[' + bothZUp + ' ,XIC(iq_XAxis.AxisHomedStatus) CMP(iq_XAxis.ActualPosition < HMI_XAxis.Parameters.Positions[0] - 50) ]OTE(p_PnpClearOfPick);'],
   ];
   SIDES.forEach((s, i) => {
     const b = i * 8, W = 'Work' + s, HP = 'HoldingPart' + s;

@@ -21,15 +21,16 @@ const { st, states, outputRung, waitAlarm, warnAlarm } = H;
 const PROG = 'TC_UnloadPNP', PLACE = '\\TC_PalletPlace.';
 const CC = 37;
 const GR = ['A', 'B'];
-const bothGoodHeld = 'XIC(HoldingA)XIO(BadA)XIC(HoldingB)XIO(BadB)';
+const bothGoodHeld = 'XIC(HoldingA)XIC(GoodA)XIC(HoldingB)XIC(GoodB)';
 const anyBadHeld = '[XIC(HoldingA) XIC(BadA) ,XIC(HoldingB) XIC(BadB) ]';
-const oneGoodHeld = '[XIC(HoldingA) XIO(BadA) XIO(HoldingB) ,XIC(HoldingB) XIO(BadB) XIO(HoldingA) ]';
+const oneGoodHeld = '[XIC(HoldingA) XIC(GoodA) XIO(HoldingB) ,XIC(HoldingB) XIC(GoodB) XIO(HoldingA) ]';
 const noneHeld = 'XIO(HoldingA)XIO(HoldingB)';
 const ready = 'XIC(InspectionComplete)XIC(RobotClear)';
 const notReady = '[XIO(InspectionComplete) ,XIO(RobotClear) ]';
 const atX = (n) => 'XIC(XAxis_MAM.PC)XIC(' + n + '.InPos)';
 const atStorage = '[XIO(StorageGripperB) XIC(XAxisStorageA.InPos) ,XIC(StorageGripperB) XIC(XAxisStorageB.InPos) ]XIC(XAxis_MAM.PC)';
 const zUpHeld = '[' + st(16) + ' ,' + st(4) + ' XIC(Holding) ]XIC(ZAxisRetracted)';
+const zUpHeldIn = '[' + st(16) + ' ,' + st(4) + ' XIC(Holding) ] XIC(ZAxisRetracted)'; // inside an outer branch (Studio's spacing)
 const rejectDone = st(43) + ' XIO(BadA) XIO(BadB)';
 const sel = (g) => (g === 'A' ? 'XIO' : 'XIC') + '(StorageGripperB)';
 
@@ -63,7 +64,7 @@ function build({ S01, S05, PREFIX, STA }) {
     H.boolTag('PalletReadyForPlace'), H.boolTag('PlaceSafeForPnp'), H.boolTag('ResultA'), H.boolTag('ResultB'), H.boolTag('InspectionComplete'), H.boolTag('RobotClear'),
     ...B.debounceTags(S01, 'PartInStorage', 'Part In Storage Fixture'),
     // memories
-    ...GR.flatMap((g) => [H.boolTag('Holding' + g, { desc: 'Gripper ' + g + ' Holds A Part' }), H.boolTag('Bad' + g, { desc: 'Gripper ' + g + ' Holds A Failed Part' })]),
+    ...GR.flatMap((g) => [H.boolTag('Holding' + g, { desc: 'Gripper ' + g + ' Holds A Part' }), H.boolTag('Bad' + g, { desc: 'Gripper ' + g + ' Holds A Failed Part' }), H.boolTag('Good' + g, { desc: 'Gripper ' + g + ' Holds A Passed Part' })]),
     H.boolTag('Holding'), H.boolTag('StorageGripperB', { desc: 'Gripper B Works The Fixture' }), H.boolTag('DryRun'),
     // pneumatics
     H.boolTag('ZAxisRetracted'), H.boolTag('ZAxisExtended'), H.timerTag('ZAxisExtendedDelay', 300, 'Z Axis Extend Delay'),
@@ -104,8 +105,8 @@ function build({ S01, S05, PREFIX, STA }) {
   const R02 = [
     ...C.r02Head([19]),
     ['State 4: Start of sequence at the reject position; holding parts it re-enters the sequence by what it holds', '[XIC(Status.State[3]) XIC(Initialized) ,XIC(Status.State[' + CC + ']) ,XIC(Status.State[124]) ]XIC(CycleRunning)XIO(Lockout)MOVE(4,Control.StateReg);'],
-    ['State 7: Inspection complete and the robot clear, X axis to the pick', '[' + st(4) + ' XIO(Holding) ,' + st(31) + ' XIC(ZAxisRetracted) ,' + st(58) + ' XIC(ZAxisRetracted) ]' + ready + 'XIC(SS_OK)MOVE(7,Control.StateReg);'],
-    ['State 10: At the pick with the nest opener retracted and the robot clear, Z axis down to the parts', st(7) + atX('XAxisPick') + 'XIC(NestOpenerRetracted)XIC(RobotClear)XIC(SS_OK)MOVE(10,Control.StateReg);'],
+    ['State 7: Inspection complete and the robot clear, X axis to the pick', '[' + st(4) + ' XIO(Holding) ,[' + st(31) + ' ,' + st(58) + ' ] XIC(ZAxisRetracted) ]' + ready + 'XIC(SS_OK)MOVE(7,Control.StateReg);'],
+    ['State 10: At the pick with the nest opener retracted and the robot clear, Z axis down to the parts', st(7) + atX('XAxisPick') + 'XIC(SS_OK)MOVE(10,Control.StateReg);'],
     ['State 13: Close both grippers on the parts', st(10) + 'XIC(ZAxisExtended)XIC(SS_OK)MOVE(13,Control.StateReg);'],
     ['State 16: Lift the parts out of the vision station', '[' + st(13) + ' XIC(GripperAClosed) XIC(GripperBClosed) ,' + st(4) + ' XIC(Holding) XIO(ZAxisRetracted) ]XIC(SS_OK)MOVE(16,Control.StateReg);'],
     ['State 19: Both parts good, X axis to the place with the nest opener extending', '[' + st(16) + ' ,' + st(73) + ' ,' + st(4) + ' XIC(Holding) ]XIC(ZAxisRetracted)' + bothGoodHeld + 'XIC(SS_OK)MOVE(19,Control.StateReg);'],
@@ -114,16 +115,16 @@ function build({ S01, S05, PREFIX, STA }) {
     ['State 28: Open both grippers', st(25) + 'XIC(NestOpenerRetracted)XIC(SS_OK)MOVE(28,Control.StateReg);'],
     ['State 31: Parts placed, Z axis up', st(28) + 'XIC(GripperAOpened)XIC(GripperBOpened)XIC(SS_OK)MOVE(31,Control.StateReg);'],
     ['State 34: Nothing ready at the vision station, X axis to the reject position to wait', st(31) + 'XIC(ZAxisRetracted)' + notReady + 'XIC(SS_OK)MOVE(34,Control.StateReg);'],
-    ['State ' + CC + ': Cycle Complete', '[' + st(34) + ' ' + atX('XAxisReject') + ' ,' + st(61) + ' ' + atX('XAxisReject') + ' ,' + rejectDone + ' ' + noneHeld + ' ]MOVE(' + CC + ',Control.StateReg);'],
+    ['State ' + CC + ': Cycle Complete', '[[' + st(34) + ' ,' + st(61) + ' ] XIC(XAxis_MAM.PC) XIC(XAxisReject.InPos) ,' + rejectDone + ' XIO(HoldingA) XIO(HoldingB) ]MOVE(' + CC + ',Control.StateReg);'],
     ['State 40: A failed part held, X axis to the reject bin', zUpHeld + anyBadHeld + 'XIC(SS_OK)MOVE(40,Control.StateReg);'],
     ['State 43: Over the bin, open the gripper holding a failed part', st(40) + atX('XAxisReject') + 'XIC(SS_OK)MOVE(43,Control.StateReg);'],
-    ['State 46: One good part held and the storage fixture empty, X axis puts that gripper over the fixture with the opener extending', '[' + zUpHeld + ' ,' + rejectDone + ' ]' + oneGoodHeld + 'XIC(PartInStorageOff)XIC(SS_OK)MOVE(46,Control.StateReg);'],
+    ['State 46: One good part held and the storage fixture empty, X axis puts that gripper over the fixture with the opener extending', '[' + zUpHeldIn + ' ,' + rejectDone + ' ]' + oneGoodHeld + 'XIC(PartInStorageOff)XIC(SS_OK)MOVE(46,Control.StateReg);'],
     ['State 49: Over the fixture with the opener extended, Z axis down', st(46) + atStorage + 'XIC(NestOpenerExtended)XIC(SS_OK)MOVE(49,Control.StateReg);'],
     ['State 52: Retract the nest opener to lock the part in the fixture', st(49) + 'XIC(ZAxisExtended)XIC(SS_OK)MOVE(52,Control.StateReg);'],
     ['State 55: Open the gripper over the fixture', st(52) + 'XIC(NestOpenerRetracted)XIC(SS_OK)MOVE(55,Control.StateReg);'],
     ['State 58: Part stored, Z axis up', st(55) + '[XIO(StorageGripperB) XIC(GripperAOpened) ,XIC(StorageGripperB) XIC(GripperBOpened) ]XIC(SS_OK)MOVE(58,Control.StateReg);'],
     ['State 61: Nothing ready at the vision station, X axis to the reject position to wait', st(58) + 'XIC(ZAxisRetracted)' + notReady + 'XIC(SS_OK)MOVE(61,Control.StateReg);'],
-    ['State 64: One good part held and a part in the storage fixture, X axis puts the empty gripper over the fixture with the opener extending', '[' + zUpHeld + ' ,' + rejectDone + ' ]' + oneGoodHeld + 'XIC(PartInStorageOn)XIC(SS_OK)MOVE(64,Control.StateReg);'],
+    ['State 64: One good part held and a part in the storage fixture, X axis puts the empty gripper over the fixture with the opener extending', '[' + zUpHeldIn + ' ,' + rejectDone + ' ]' + oneGoodHeld + 'XIC(PartInStorageOn)XIC(SS_OK)MOVE(64,Control.StateReg);'],
     ['State 67: Over the fixture with the opener extended, Z axis down', st(64) + atStorage + 'XIC(NestOpenerExtended)XIC(SS_OK)MOVE(67,Control.StateReg);'],
     ['State 70: Close the empty gripper on the stored part', st(67) + 'XIC(ZAxisExtended)XIC(SS_OK)MOVE(70,Control.StateReg);'],
     ['State 73: Two good parts held, Z axis up', st(70) + '[XIO(StorageGripperB) XIC(GripperAClosed) ,XIC(StorageGripperB) XIC(GripperBClosed) ]XIC(SS_OK)MOVE(73,Control.StateReg);'],
@@ -139,14 +140,14 @@ function build({ S01, S05, PREFIX, STA }) {
     ...C.r03Head('XIC(iq_XAxis.ServoActionStatus)XIC(iq_XAxis.AxisHomedStatus)', ['A', 'B'], false),
     ['Handshake to the pallet place end: pallet loaded once both grippers have opened, held until the pallet leaves', '[' + st(31) + ' OTL(p_PalletLoaded) ,XIO(PalletReadyForPlace) OTU(p_PalletLoaded) ];'],
     ['', 'XIC(i_ZAxisRetracted)OTE(p_PnpClearOfPlace);'],
-    ['Handshake to the robot: the head is parked at a known position other than the pick with the Z axis up', 'XIC(i_ZAxisRetracted)XIC(iq_XAxis.AxisHomedStatus)[XIC(XAxisReject.InPos) ,XIC(XAxisStorageA.InPos) ,XIC(XAxisStorageB.InPos) ,XIC(XAxisPlace.InPos) ]OTE(q_ClearOfVisionStation);'],
+    ['Handshake to the robot: the head is parked at a known position other than the pick with the Z axis up', 'XIC(i_ZAxisRetracted)XIC(iq_XAxis.AxisHomedStatus)CMP(iq_XAxis.ActualPosition < HMI_XAxis.Parameters.Positions[1] + 1)OTE(q_ClearOfVisionStation);'],
   ];
   GR.forEach((g, i) => {
     R03.push([i === 0 ? 'Holding a part from the lift-out until the gripper opens on the pallet, the bin or the fixture (kept through every stop)' : '',
-      '[' + st(16) + ' XIC(Gripper' + g + 'Closed) OTL(Holding' + g + ') ,' + st(73) + ' ' + sel(g) + ' OTL(Holding' + g + ') ,[' + st(28) + ' ,' + st(43) + ' XIC(Bad' + g + ') ,' + st(55) + ' ' + sel(g) + ' ,XIC(Gripper' + g + 'Opened) ] OTU(Holding' + g + ') ];']);
+      '[[' + st(16) + ' XIC(Gripper' + g + 'Closed) ,' + st(73) + ' ' + sel(g) + ' ] OTL(Holding' + g + ') ,[' + st(28) + ' ,' + st(43) + ' XIC(Bad' + g + ') ,' + st(55) + ' ' + sel(g) + ' ,XIC(Gripper' + g + 'Opened) ] OTU(Holding' + g + ') ];']);
   });
   GR.forEach((g, i) => {
-    R03.push([i === 0 ? 'A failed part is remembered at the lift-out until its gripper opens' : '', '[' + st(16) + ' XIC(Gripper' + g + 'Closed) XIC(i_VisionFailed' + g + ') OTL(Bad' + g + ') ,XIC(Gripper' + g + 'Opened) OTU(Bad' + g + ') ];']);
+    R03.push([i === 0 ? 'A failed part is remembered at the lift-out until its gripper opens' : '', '[' + st(16) + ' XIC(Gripper' + g + 'Closed) [XIC(i_VisionFailed' + g + ') XIO(i_VisionPassed' + g + ') OTL(Bad' + g + ') ,XIC(i_VisionPassed' + g + ') XIO(i_VisionFailed' + g + ') OTL(Good' + g + ') ] ,XIC(Gripper' + g + 'Opened) OTU(Bad' + g + ') OTU(Good' + g + ') ];']);
   });
   R03.push(['Gripper over the storage fixture: the one holding the good part when storing, the empty one when taking the part back', '[[' + st(46) + ' XIC(HoldingB) ,' + st(64) + ' XIO(HoldingB) ] OTL(StorageGripperB) ,[' + st(46) + ' XIC(HoldingA) ,' + st(64) + ' XIO(HoldingA) ] OTU(StorageGripperB) ];']);
   R03.push(['Z Axis Control: down at the pick, the pallet and the fixture', outputRung('q_ExtendZAxis', states([10, 22, 49, 67]), 'XIO(Status.State[16]) XIO(Status.State[31]) XIO(Status.State[58]) XIO(Status.State[73]) XIO(Status.State[100])', 0, 1)]);
@@ -175,7 +176,7 @@ function build({ S01, S05, PREFIX, STA }) {
   const R20 = [
     ...servo.rungs,
     [alarms[0], warnAlarm(0, st(4) + 'XIO(Holding)XIO(InspectionComplete)MOVE(30000,Control.FaultTime)XIC(Status.TimeoutFlt)', A + 0)],
-    [alarms[1], warnAlarm(1, '[' + st(4) + ' XIO(Holding) XIC(InspectionComplete) ,' + st(7) + ' XIC(XAxisPick.InPos) ]XIO(RobotClear)MOVE(30000,Control.FaultTime)XIC(Status.TimeoutFlt)', A + 1)],
+    [alarms[1], warnAlarm(1, st(4) + 'XIO(Holding)XIC(InspectionComplete)XIO(RobotClear)MOVE(30000,Control.FaultTime)XIC(Status.TimeoutFlt)', A + 1)],
     [alarms[2], H.deviceAlarm(2, 'Lockout', 'q_ExtendZAxis', 'ZAxisExtended', 'AlarmTimerZAxisExtended', A + 2)],
     [alarms[3], H.deviceAlarm(3, 'Lockout', 'q_RetractZAxis', 'ZAxisRetracted', 'AlarmTimerZAxisRetracted', A + 3)],
     [alarms[4], H.deviceAlarm(4, 'Lockout', 'q_ExtendNestOpener', 'NestOpenerExtended', 'AlarmTimerNestOpenerExtended', A + 4)],
