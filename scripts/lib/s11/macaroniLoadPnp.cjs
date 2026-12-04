@@ -7,7 +7,8 @@
 // Jason 2026-12-01 / 12-02: rotary retracted = pick orientation; the nest opener rides the head (extends at the pick after the grippers close,
 // retracts at Place before they open); ActuatorsSafe = both Z retracted OR X at Pick A / Pick B; a nest with no part in its pallet fails 111
 // and idles; PickPassB cleared at 100 and 127; consecutive failures (S04 ConsecFails form) on failure 111; p_PartsPicked tells the
-// transfer conveyor the pallets are done.
+// transfer conveyor the pallets are done. Jason 2026-12-03 (0.18.1 return): the state-4 re-entry branches also wait on
+// q_WaitStationsComplete; ConsecFails adds once on its own rung from either head's Failure bit, not inside the state-7 fail rung.
 const H = require('../l5xBuild.cjs');
 const C = require('../s4/common.cjs');
 const V = require('../s4/servo.cjs');
@@ -110,7 +111,8 @@ function build({ S01, S04, S05, TRK, PREFIX, STA, STAPRE }) {
   const atX = (n) => 'XIC(XAxis_MAM.PC)XIC(' + n + '.InPos)';
   const atPick = '[XIO(PickPassB) XIC(XAxisPickA.InPos) ,XIC(PickPassB) XIC(XAxisPickB.InPos) ]';
   const movedToPick = '[XIO(PickPassB) XIC(XAxisPickA.InPos) ,XIC(PickPassB) XIC(XAxisPickB.InPos) ]XIC(XAxis_MAM.PC)';
-  const re = (cond) => st(4) + ' XIC(Holding) ' + cond; // re-entry by position with a held part (S04 form)
+  // re-entry by position with a held part (S04 form); every re-entry branch also waits on the indexer (Jason 2026-12-03, 0.18.1 return)
+  const re = (cond) => st(4) + ' XIC(Holding) XIC(' + C.IDX + 'q_WaitStationsComplete) ' + cond;
   const R02 = [
     ...C.r02Head([]),
     ['State 4: Start of sequence, wait for the index with the head over the pick; holding parts it re-enters by the head position', '[XIC(Status.State[3]) XIC(Initialized) ,XIC(Status.State[' + CC + ']) ,XIC(Status.State[124]) ]XIC(CycleRunning)XIO(Lockout)MOVE(4,Control.StateReg);'],
@@ -146,7 +148,9 @@ function build({ S01, S04, S05, TRK, PREFIX, STA, STAPRE }) {
     ['Pause Request To Indexer: waiting for pallets', 'XIC(Alarm[0].Active)OTE(q_Pause);'],
     ['Heads working this cycle: a nest with a part, not locked out, a pallet with parts for it; an attempt without a result (restart) counts', work('Upstream')],
     ['', work('Downstream')],
-    ['A nest with a part and no pallet part for it fails and idles while the other head works', st(7) + 'ONS(ONS.5)XIO(SingleDisableTracking)[' + SIDES.map((s) => 'XIC(CycleStationA' + s + ') XIO(Lockout' + s + ') XIO(Work' + s + ') OTL(' + trk(s, 'Failure') + ') MOVE(111,' + NEST(s) + '.PartStatus.FailureType) ADD(ConsecFails.Count,1,ConsecFails.Count)').join(' ,') + ' ];'],
+    ['A nest with a part and no pallet part for it fails and idles while the other head works', st(7) + 'ONS(ONS.5)XIO(SingleDisableTracking)[' + SIDES.map((s) => 'XIC(CycleStationA' + s + ') XIO(Lockout' + s + ') XIO(Work' + s + ') OTL(' + trk(s, 'Failure') + ') MOVE(111,' + NEST(s) + '.PartStatus.FailureType)').join(' ,') + ' ];'],
+    // consecutive failures add once, on their own rung, from either head's Failure bit (Jason 2026-12-03, 0.18.1 return)
+    ['', '[' + SIDES.map((s) => 'XIC(' + trk(s, 'Failure') + ')').join(' ,') + ' ]ONS(ONS.6)ADD(ConsecFails.Count,1,ConsecFails.Count);'],
     ['Holding a part from the pick until the gripper opens on the nest (kept through every stop)', '[' + st(13) + ' XIC(WorkUpstream) OTL(HoldingPartUpstream) ,[' + st(31) + ' ,XIC(GripperUpstreamOpened) ] OTU(HoldingPartUpstream) ];'],
     ['', '[' + st(13) + ' XIC(WorkDownstream) OTL(HoldingPartDownstream) ,[' + st(31) + ' ,XIC(GripperDownstreamOpened) ] OTU(HoldingPartDownstream) ];'],
     ['Next pick is Pick B while the pallets still hold parts, Pick A once they leave, after a fault or at initialization', '[' + st(40) + ' [XIC(PalletReadyUpstream) ,XIC(PalletReadyDownstream) ] OTL(PickPassB) ,[XIO(PickSafeForPnp) ,' + states([100, 127]) + ' ] OTU(PickPassB) ];'],

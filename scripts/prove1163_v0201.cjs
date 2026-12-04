@@ -6,8 +6,8 @@
  * Rebuilds TC_UnloadPNP (scripts/lib/tc/unloadPnp.cjs) the way build1163TC3 does and compares it to Jason's returned
  * program: every routine rung for rung (comment and text, whitespace-insensitive since Studio re-spaces branch text),
  * and the tag set (name, type, usage, description). Rebuilds L2_S11_MacaroniLoadPNP (scripts/lib/s11/macaroniLoadPnp.cjs)
- * and checks the two rungs he changed today (q_ActuatorsSafe, p_PnpClearOfPick); the rest of that generator has not
- * carried his 0.18.1 / 0.18.2 hand edits (applied to the file by apply1163_v0182.cjs), so its drift is counted, not failed.
+ * and checks the two rungs he changed today (q_ActuatorsSafe, p_PnpClearOfPick); the rest of that program is counted here
+ * and proven rung for rung by prove1163_s11.cjs (his 0.18.1 / 0.18.2 hand edits are in the generator since 2026-12-04).
  * Studio re-sorted his tags and re-stamped tag data, so tag order and data are not compared. Exit 1 on any difference.
  */
 const fs = require('fs');
@@ -82,7 +82,7 @@ function compareRungs(name, mine, keys) {
   }
   let drift = 0, total = 0;
   for (const rn of Object.keys(rh)) for (let i = 0; i < rh[rn].length; i++) { total++; const p = (rm[rn] || [])[i]; if (!p || norm(p.t) !== norm(rh[rn][i].t)) drift++; }
-  console.log(`${name}: ${drift} of ${total} rungs differ from Jason's file elsewhere (his 0.18.1 / 0.18.2 hand edits were applied to the file, not to the generator - pre-existing, not part of 0.20.1)`);
+  console.log(`${name}: ${drift} of ${total} rungs differ from Jason's file elsewhere (the whole program is proven by prove1163_s11.cjs)`);
 }
 
 compareRungs(PNP.PROG, PNP.build({ S01, S04, S05, TRK, PREFIX, STA, STAPRE }), [['R03_StateLogic', 'OTE(q_ActuatorsSafe)'], ['R03_StateLogic', 'OTE(p_PnpClearOfPick)']]);
