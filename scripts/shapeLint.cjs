@@ -95,6 +95,8 @@ const JOB = {
     [/^TC_PalletReturn$/, [150, 120, 4, 'TC_PalletPlace without the lift; latches = PalletRaised seat memory, the belt manual latch']],
     // 1163 transfer conveyor unload pick and place (2026-12-03): the L2S11 head form with one head, five X positions and no tracking
     [/^TC_UnloadPNP$/, [190, 165, 16, 'L2_S11_MacaroniLoadPNP one head: S05_ServoPNP one axis (~100 tags / 95 rungs) + S03 pneumatics for Z, nest opener, two grippers (~35 / 25) + vision / robot / place handshakes (~15 / 10) +25 %; latches = held-part and failed-part memories per gripper, the storage gripper selector, the pallet-loaded handshake']],
+    // 1163 DLD Macaroni Forming Verify (2026-12-07): S03 pneumatics for a one-sensor slide, two two-sensor rotaries, two sensorless grippers + S04_PartVerify ConsecFails + the S09 camera sequence on the CV-X PLC link
+    [/^TC_MacaroniVerify$/, [140, 115, 16, 'S03_PartLoad pneumatics (~45 tags / 30 rungs) + S04_PartVerify pass / fail (~10 / 5) + camera ready / trigger / acknowledge / results (~15 / 12) + state engine block (~50 / 40) +25 %; latches = the four result publics and the PNP-in-fixture memory']],
   ],
 
   // Task schedule this job must satisfy. heatStationPrograms: [] when a job has no heaters.
