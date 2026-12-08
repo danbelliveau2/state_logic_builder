@@ -83,19 +83,18 @@ fs.mkdirSync(PROGDIR, { recursive: true });
 }
 x = insertBefore(x, '</Programs>', mv + '\n', '</Programs>');
 fs.writeFileSync(path.join(PROGDIR, MV.PROG + '.xml'), mv);
-// TC_UnloadPNP, Jason's 0.20.1 program as stamped: the four i_Vision tags go, the twelve references in four rungs read the publics (ask 86 / 2026-12-03 rule)
+// TC_UnloadPNP from the generator with VISION: the four i_Vision tags go; R01 reads the publics into PassedA / FailedA / PassedB / FailedB and
+// R03 uses the locals; HoldingA / HoldingB unlatch on the gripper opened bit alone (the 0.21 return of 2026-12-08; 0.21 as shipped had the
+// twelve direct references and the state unlatches - scripts/prove1163_tc_unload.cjs proves this form against the 0.21.1 stamp)
 let unl;
 {
   const stamped = programBody(x, UNL.PROG);
-  unl = stamped;
-  for (const n of ['i_VisionPassedA', 'i_VisionFailedA', 'i_VisionPassedB', 'i_VisionFailedB']) { const t = tagXml(unl, n) || fail(n); const re = new RegExp(esc(t) + '\\r?\\n'); must(countOf(unl, t) === 1 && re.test(unl), n + ' tag once'); unl = unl.replace(re, ''); }
-  for (const n of MV.VIS) { const i = 'i_' + n.slice(2); must(countOf(unl, i) === 3, i + ' referenced three times (R01 once, R03 twice)'); unl = unl.split(i).join(V_ + n); }
-  must(countOf(unl, V_ + 'p_Vision') === 12 && !unl.includes('i_Vision'), 'twelve direct references');
-  // the generator with VISION says the same rungs (tag order and data are Studio's, as the 0.20.1 proof notes)
-  const gen = UNL.build({ S01, S05, PREFIX, STA, VISION: V_ });
-  const rt = (b, rn) => rungList(getRoutine(b, rn) || fail(rn)).map(rungText);
-  for (const rn of ['R00_Main', 'R01_Inputs', 'R02_StateTransitions', 'R03_StateLogic', 'R04_XAxisServo', 'R20_Alarms']) { const a = rt(unl, rn), b = rt(gen, rn); must(a.length === b.length && a.every((t, i) => t === b[i]), UNL.PROG + '/' + rn + ' equals the generator with VISION'); }
-  must(!tagXml(gen, 'i_VisionPassedA') && countOf(gen, V_ + 'p_Vision') === 12, 'generator with VISION drops the inputs');
+  unl = UNL.build({ S01, S05, PREFIX, STA, VISION: V_ });
+  must(!unl.includes('i_Vision') && countOf(unl, V_ + 'p_Vision') === 8, 'eight direct references, all in R01');
+  must(!(getRoutine(unl, 'R03_StateLogic') || fail('R03')).includes(V_), 'R03 carries no cross-program reference');
+  for (const n of ['PassedA', 'FailedA', 'PassedB', 'FailedB']) must(tagXml(unl, n) && countOf(getRoutine(unl, 'R01_Inputs'), 'OTE(' + n + ')') === 1, n + ' local bit read once in R01');
+  must(countOf(unl, 'OTU(HoldingA)') === 1 && /XIC\(GripperAOpened\) OTU\(HoldingA\)/.test(unl), 'held-part memory unlatches on the opened bit alone');
+  must(rungList(getRoutine(unl, 'R01_Inputs')).length === rungList(getRoutine(stamped, 'R01_Inputs')).length + 4, 'R01 grows by the four reads');
   replaceProgram(UNL.PROG, unl);
   fs.writeFileSync(path.join(PROGDIR, UNL.PROG + '.xml'), unl);
 }
@@ -103,9 +102,9 @@ for (const [name, xml] of [[MV.PROG, mv], [UNL.PROG, unl]]) log.push('program ' 
 const NEW = [MV.PROG];
 
 // ═══ 2. MapInputs / MapOutputs: the camera module copied to its controller tags (Jason, 2026-12-07) ═══
-editRoutine('MapInputs', 'R01_Logic', (r) => { let n = 0; const out = r.map((rg) => { const t = rungText(rg); if (!t.includes('CPS(vb08_MainAssembly:I,vb08_MainAssembly_IN,1) ];')) return rg; n++; return setRungText(rg, rep1(t, 'CPS(vb08_MainAssembly:I,vb08_MainAssembly_IN,1) ];', 'CPS(vb08_MainAssembly:I,vb08_MainAssembly_IN,1) ,CPS(' + CAM + ':I.Data,' + CAM_IN + ',124) ];', 'MapInputs CPS')); }); must(n === 1, 'MapInputs branch rung once'); return out; });
-editRoutine('MapOutputs', 'R01_Logic', (r) => { let n = 0; const out = r.map((rg) => { const t = rungText(rg); if (!t.includes('CPS(vb08_MainAssembly_OUT,vb08_MainAssembly:O,1) ];')) return rg; n++; return setRungText(rg, rep1(t, 'CPS(vb08_MainAssembly_OUT,vb08_MainAssembly:O,1) ];', 'CPS(vb08_MainAssembly_OUT,vb08_MainAssembly:O,1) ,CPS(' + CAM_OUT + ',' + CAM + ':O.Data,124) ];', 'MapOutputs CPS')); }); must(n === 1, 'MapOutputs branch rung once'); return out; });
-log.push('MapInputs / MapOutputs: ' + CAM + ':I.Data -> ' + CAM_IN + ', ' + CAM_OUT + ' -> ' + CAM + ':O.Data (CPS, 124 DINT)');
+editRoutine('MapInputs', 'R01_Logic', (r) => { let n = 0; const out = r.map((rg) => { const t = rungText(rg); if (!t.includes('CPS(vb08_MainAssembly:I,vb08_MainAssembly_IN,1) ];')) return rg; n++; return setRungText(rg, rep1(t, 'CPS(vb08_MainAssembly:I,vb08_MainAssembly_IN,1) ];', 'CPS(vb08_MainAssembly:I,vb08_MainAssembly_IN,1) ,CPS(' + CAM + ':I.Data[0],' + CAM_IN + '[0],124) ];', 'MapInputs CPS')); }); must(n === 1, 'MapInputs branch rung once'); return out; });
+editRoutine('MapOutputs', 'R01_Logic', (r) => { let n = 0; const out = r.map((rg) => { const t = rungText(rg); if (!t.includes('CPS(vb08_MainAssembly_OUT,vb08_MainAssembly:O,1) ];')) return rg; n++; return setRungText(rg, rep1(t, 'CPS(vb08_MainAssembly_OUT,vb08_MainAssembly:O,1) ];', 'CPS(vb08_MainAssembly_OUT,vb08_MainAssembly:O,1) ,CPS(' + CAM_OUT + '[0],' + CAM + ':O.Data[0],124) ];', 'MapOutputs CPS')); }); must(n === 1, 'MapOutputs branch rung once'); return out; });
+log.push('MapInputs / MapOutputs: ' + CAM + ':I.Data[0] -> ' + CAM_IN + '[0], ' + CAM_OUT + '[0] -> ' + CAM + ':O.Data[0] (CPS, 124 DINT; element zero on both sides, 0.21.1 return 2026-12-08)');
 
 // ═══ 3. supervisor, alarms, schedule ═════════════════════════════════════════
 editRoutine('Supervisor', 'R01_Inputs', (r) => r.map((rg) => {
@@ -188,12 +187,12 @@ const pcs = [
   for (const n of [CAM, 'vb08_MainAssembly', 'sd22_TCHorizontal', 'sd21_L1Indexer']) must(moduleXml(x, n) === moduleXml(base, n), 'module changed: ' + n);
   const diffRungs = (p) => { const a = rungList(programBody(base, p)).map(rungText), b = rungList(programBody(x, p)).map(rungText); must(a.length === b.length, p + ' rung count'); return a.filter((t, i) => t !== b[i]).length; };
   must(diffRungs('MapInputs') === 1 && diffRungs('MapOutputs') === 1, 'maps differ in the one CPS rung each');
-  must(diffRungs(UNL.PROG) === 4, UNL.PROG + ' differs in the four result rungs');
+  must(rungList(programBody(x, UNL.PROG)).length === rungList(programBody(base, UNL.PROG)).length + 4, UNL.PROG + ' grows by the four R01 reads');
   must(countOf(x, '<ParameterConnection ') === countOf(base, '<ParameterConnection ') + pcs.length, 'parameter connection count');
   const strip = (s) => s.replace(/<Programs>[\s\S]*<\/Programs>/, '').replace(/<Modules>[\s\S]*<\/Modules>/, '').replace(/<ParameterConnections>[\s\S]*<\/ParameterConnections>/, '').replace(/<Tasks>[\s\S]*<\/Tasks>/, '').replace(/<Tags>[\s\S]*?<\/Tags>/, '').replace(/ExportDate="[^"]*"/, '');
   must(strip(x) === strip(base), 'nothing else changed');
   must(x.replace(/<Programs>[\s\S]*<\/Programs>/, '').replace(/<ParameterConnections>[\s\S]*<\/ParameterConnections>/, '').replace(/<Tasks>[\s\S]*<\/Tasks>/, '').replace(/ExportDate="[^"]*"/, '') === base.replace(/<Programs>[\s\S]*<\/Programs>/, '').replace(/<ParameterConnections>[\s\S]*<\/ParameterConnections>/, '').replace(/<Tasks>[\s\S]*<\/Tasks>/, '').replace(/ExportDate="[^"]*"/, ''), 'controller tags and modules untouched');
-  log.push('untouched: ' + (names.length - EDITED.size) + ' programs byte-identical to the stamp; TC_UnloadPNP differs in the four result rungs and the four input tags; MapInputs / MapOutputs in one CPS leg each; Supervisor / Alarms take the program');
+  log.push('untouched: ' + (names.length - EDITED.size) + ' programs byte-identical to the stamp; TC_UnloadPNP takes the generator (four R01 reads, two result rungs, two held-part rungs, four local tags for the four inputs); MapInputs / MapOutputs in one CPS leg each; Supervisor / Alarms take the program');
 }
 
 // ═══ 6. write + gates ════════════════════════════════════════════════════════

@@ -67,7 +67,7 @@ const JOB = {
 
   // closest example per program family: [maxTags, maxRungs, maxNonTrackingLatches, note]
   families: [
-    [/^L2_S0[12]_TubeFeed(Upstream|Downstream)$/, [215, 170, 8, 'S05_ServoPNP one axis (~100 tags / 95 rungs) + S03_PartLoad pneumatics for cutter, selector, inserter, two grippers (~60 / 40) + S04_PartVerify result (~10 / 5) +25 %']],
+    [/^L2_S0[12]_TubeFeed(Upstream|Downstream)$/, [215, 170, 16, 'S05_ServoPNP one axis (~100 tags / 95 rungs) + S03_PartLoad pneumatics for cutter, selector, inserter, two grippers (~60 / 40) + S04_PartVerify result (~10 / 5) +25 %; +8 OTL/OTU for the loaded / released / last-tube memories (Jon, 2026-12-07, v0.22)']],
     [/^L2_S0[12]_Dereeler(Upstream|Downstream)$/, [120, 100, 8, 'S10_FlexFeedConveyor VFD half (~60 tags / 55 rungs, 4 manual-latch OTL/OTU) + 1146 fd01_FFConv rungs (~10 / 8) + dereeler state machine (~15 / 10) +25 %; +4 OTL/OTU for the two spool-empty memories']],
     [/^L2_S10_BlueTubeCoiler$/, [360, 280, 8,'S05_ServoPNP (~136 tags / 95 rungs, 2 axes) scaled to 5 axes (+3 x ~45 tags / 23 rungs) + two heads of grippers and nest openers (S03 form, ~40 / 20) + chassis MCCP / MAPC cam rungs (~14 / 6) +25 %; latches are tracking only']],
     // 1163 L1 (2026-11-06): the L2 indexer and tracking programs re-pointed - L2_S00 92 tags / 84 rungs + 4 StationCompleteTimes rungs; L2_Tracking 40 tags / 10 rungs + one position table

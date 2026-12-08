@@ -34,10 +34,12 @@ const zUpHeldIn = '[' + st(16) + ' ,' + st(4) + ' XIC(Holding) ] XIC(ZAxisRetrac
 const rejectDone = st(43) + ' XIO(BadA) XIO(BadB)';
 const sel = (g) => (g === 'A' ? 'XIO' : 'XIC') + '(StorageGripperB)';
 
-// VISION (2026-12-07, Jason ask 86 / 88): the vision station's prefix ('\TC_MacaroniVerify.'); given, the four i_Vision inputs go and the
-// rungs read its p_VisionPassed / Failed publics directly (the TC_PalletPlace precedent of 2026-12-03)
+// VISION (2026-12-07, Jason ask 86 / 88): the vision station's prefix ('\TC_MacaroniVerify.'); given, the four i_Vision inputs go and
+// R01 reads its p_VisionPassed / Failed publics (the TC_PalletPlace precedent of 2026-12-03) into PassedA / FailedA / PassedB / FailedB;
+// R03 uses the local bits (0.21.1 return, 2026-12-08: a \Program. reference lives in R01_Inputs only)
 function build({ S01, S05, PREFIX, STA, VISION }) {
   const vis = (n) => (VISION ? VISION + 'p_' : 'i_') + n;
+  const res = (n, g) => (VISION ? n + g : 'i_Vision' + n + g);
   const stateComments = { ...C.baseStates,
     4: 'Wait At Reject For Inspection', 7: 'X Axis To Pick', 10: 'Z Axis Down To Pick', 13: 'Close Grippers', 16: 'Z Axis Up',
     19: 'X Axis To Place', 22: 'Z Axis Down To Place', 25: 'Retract Nest Opener', 28: 'Open Grippers', 31: 'Z Axis Up', 34: 'X Axis To Reject', [CC]: 'Cycle Complete',
@@ -56,7 +58,7 @@ function build({ S01, S05, PREFIX, STA, VISION }) {
     ...C.engineTags(S01, PREFIX, stateComments, alarms, servo.list),
     ...V.servoTags(S01, S05, 'XAxis', { label: 'X Axis', positions: [0, 0, 0, 0, 0], ranges: xr }),
     H.boolTag('i_ZAxisRetracted', { usage: 'Input', desc: 'Z Axis Retracted' }), H.boolTag('i_NestOpenerRetracted', { usage: 'Input', desc: 'Nest Opener Retracted' }), H.boolTag('i_PartInStorage', { usage: 'Input', desc: 'Part In Storage Fixture' }),
-    ...(VISION ? [] : GR.flatMap((g) => [H.boolTag('i_VisionPassed' + g, { usage: 'Input', desc: 'Vision Part ' + g + ' Passed' }), H.boolTag('i_VisionFailed' + g, { usage: 'Input', desc: 'Vision Part ' + g + ' Failed' })])),
+    ...(VISION ? GR.flatMap((g) => [H.boolTag('Passed' + g), H.boolTag('Failed' + g)]) : GR.flatMap((g) => [H.boolTag('i_VisionPassed' + g, { usage: 'Input', desc: 'Vision Part ' + g + ' Passed' }), H.boolTag('i_VisionFailed' + g, { usage: 'Input', desc: 'Vision Part ' + g + ' Failed' })])),
     H.boolTag('i_RobotClearOfVisionStation', { usage: 'Input', desc: 'Robot Clear Of Vision Station' }),
     H.boolTag('q_ExtendZAxis', { usage: 'Output', desc: 'Extend Z Axis' }), H.boolTag('q_RetractZAxis', { usage: 'Output', desc: 'Retract Z Axis' }),
     H.boolTag('q_ExtendNestOpener', { usage: 'Output', desc: 'Extend Nest Opener' }), H.boolTag('q_RetractNestOpener', { usage: 'Output', desc: 'Retract Nest Opener' }),
@@ -85,6 +87,7 @@ function build({ S01, S05, PREFIX, STA, VISION }) {
     ['Vision station: a part is inspected once it has passed or failed, the robot is clear of the station', '[XIC(' + vis('VisionPassedA') + ') ,XIC(' + vis('VisionFailedA') + ') ]OTE(ResultA);'],
     ['', '[XIC(' + vis('VisionPassedB') + ') ,XIC(' + vis('VisionFailedB') + ') ]OTE(ResultB);'],
     ['', 'XIC(ResultA)XIC(ResultB)OTE(InspectionComplete);'],
+    ...(VISION ? GR.flatMap((g) => [['', 'XIC(' + VISION + 'p_VisionPassed' + g + ')OTE(Passed' + g + ');'], ['', 'XIC(' + VISION + 'p_VisionFailed' + g + ')OTE(Failed' + g + ');']]) : []),
     ['', 'XIC(i_RobotClearOfVisionStation)OTE(RobotClear);'],
     ['Storage fixture sensor', B.debounce('PartInStorage')],
     ['Z axis: retracted sensor, extended by delay', B.oneSensorNear('ZAxis')],
@@ -147,10 +150,10 @@ function build({ S01, S05, PREFIX, STA, VISION }) {
   ];
   GR.forEach((g, i) => {
     R03.push([i === 0 ? 'Holding a part from the lift-out until the gripper opens on the pallet, the bin or the fixture (kept through every stop)' : '',
-      '[[' + st(16) + ' XIC(Gripper' + g + 'Closed) ,' + st(73) + ' ' + sel(g) + ' ] OTL(Holding' + g + ') ,[' + st(28) + ' ,' + st(43) + ' XIC(Bad' + g + ') ,' + st(55) + ' ' + sel(g) + ' ,XIC(Gripper' + g + 'Opened) ] OTU(Holding' + g + ') ];']);
+      '[[' + st(16) + ' XIC(Gripper' + g + 'Closed) ,' + st(73) + ' ' + sel(g) + ' ] OTL(Holding' + g + ') ,XIC(Gripper' + g + 'Opened) OTU(Holding' + g + ') ];']); // opened bit alone (0.21.1 return, 2026-12-08)
   });
   GR.forEach((g, i) => {
-    R03.push([i === 0 ? 'A failed part is remembered at the lift-out until its gripper opens' : '', '[' + st(16) + ' XIC(Gripper' + g + 'Closed) [XIC(' + vis('VisionFailed' + g) + ') XIO(' + vis('VisionPassed' + g) + ') OTL(Bad' + g + ') ,XIC(' + vis('VisionPassed' + g) + ') XIO(' + vis('VisionFailed' + g) + ') OTL(Good' + g + ') ] ,XIC(Gripper' + g + 'Opened) OTU(Bad' + g + ') OTU(Good' + g + ') ];']);
+    R03.push([i === 0 ? 'A failed part is remembered at the lift-out until its gripper opens' : '', '[' + st(16) + ' XIC(Gripper' + g + 'Closed) [XIC(' + res('Failed', g) + ') XIO(' + res('Passed', g) + ') OTL(Bad' + g + ') ,XIC(' + res('Passed', g) + ') XIO(' + res('Failed', g) + ') OTL(Good' + g + ') ] ,XIC(Gripper' + g + 'Opened) OTU(Bad' + g + ') OTU(Good' + g + ') ];']);
   });
   R03.push(['Gripper over the storage fixture: the one holding the good part when storing, the empty one when taking the part back', '[[' + st(46) + ' XIC(HoldingB) ,' + st(64) + ' XIO(HoldingB) ] OTL(StorageGripperB) ,[' + st(46) + ' XIC(HoldingA) ,' + st(64) + ' XIO(HoldingA) ] OTU(StorageGripperB) ];']);
   R03.push(['Z Axis Control: down at the pick, the pallet and the fixture', outputRung('q_ExtendZAxis', states([10, 22, 49, 67]), 'XIO(Status.State[16]) XIO(Status.State[31]) XIO(Status.State[58]) XIO(Status.State[73]) XIO(Status.State[100])', 0, 1)]);
