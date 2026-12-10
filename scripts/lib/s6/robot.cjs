@@ -63,7 +63,6 @@ function build({ S01, S05, S08, TRK, IDXB, cfg }) {
     // load cell (L2_S04_SpikePNP form, one cell)
     H.sintTag('i_LoadCellByte0', 0, { usage: 'Input', desc: 'Load Cell Byte 0' }), H.sintTag('i_LoadCellByte1', 0, { usage: 'Input', desc: 'Load Cell Byte 1' }),
     H.dintTag('LoadCellCounts', 0, { desc: 'Load Cell Counts' }), H.realTag('Force', 0, { desc: 'Insertion Force lb' }), H.copyTag(IDXB, 'MovingAverageA', 'ForceFilter', ''),
-    H.dintTag('HMI_ForceZeroCounts', 2048, { desc: 'Zero Force Counts' }), H.realTag('HMI_ForceLbPerCount', 0.0024, { desc: 'Force lb Per Count' }),
     H.realTag('HMI_EngageForce', 0.3, { desc: 'Tube Engaged Force lb' }), H.realTag('HMI_ForceMax', 4.0, { desc: 'Insertion Force Limit lb' }),
     H.boolTag('Engaged'), H.boolTag('OverForce'), H.boolTag('InsertReached'),
     // tracking (S10 / S04 form, one nest side)
@@ -83,7 +82,8 @@ function build({ S01, S05, S08, TRK, IDXB, cfg }) {
     ['Nest & Station Numbers', '[MOVE(' + cfg.sta + ',StaNum) MOVE(' + cfg.pre + ',StaNumPre) ,MOVE(\\L2_Tracking.p_Data.Station[StaNum].NestNum' + cfg.ab + ',NestNumCurrent) MOVE(\\L2_Tracking.p_Data.Station[' + (cfg.sta - 1) + '].NestNum' + cfg.ab + ',NestNumIncoming) ];'],
     ['Load cell: two EX600-AXA bytes to counts, counts to pounds, filtered', 'MUL(i_LoadCellByte1,256,LoadCellCounts)ADD(LoadCellCounts,i_LoadCellByte0,LoadCellCounts);'],
     ['', 'LT(i_LoadCellByte0,0)ADD(LoadCellCounts,256,LoadCellCounts);'],
-    ['', 'CPT(Force,(LoadCellCounts-HMI_ForceZeroCounts)*HMI_ForceLbPerCount);'],
+    // scaling in the ladder, no HMI zero / span (Jason, 2026-12-10): 12 mA = 2048 counts = 0 lb, a push drives the IN-UVI toward 4 mA = 5 lb
+    ['Force lb: a push drives 12 mA toward 4 mA, 2048 counts = 0 lb, 0.00244 lb per count (5 lb at 4 mA)', 'CPT(Force,(2048-LoadCellCounts)*0.00244);'],
     ['', 'MovingAverage(ForceFilter,Force,10);'],
     [held.sentence + ' gripper and dispenser handshakes', 'XIC(' + GRIP + 'p_' + held.tag + 'Presented)OTE(' + held.tag + 'Presented);'],
     ['', 'XIC(' + DISP + 'p_DispenseReady)OTE(DispenseReady);'],

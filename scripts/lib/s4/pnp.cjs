@@ -64,8 +64,8 @@ function build({ S01, S05, TRK, IDXB, PREFIX, STA, STAPRE }) {
       H.boolTag('FunnelGripper' + s + 'Closed'), H.boolTag('FunnelGripper' + s + 'Opened'), H.copyTag(S05, 'CloseGripperDelay', 'CloseFunnelGripper' + s + 'Delay', 'Funnel ' + s + ' Close Delay')]),
     // force
     ...SIDES.flatMap((s) => [H.dintTag('LoadCell' + s + 'Counts', 0, { desc: 'Load Cell ' + s + ' Counts' }), H.realTag('Force' + s, 0, { desc: 'Insertion Force ' + s + ' lb' }), H.copyTag(IDXB, 'MovingAverageA', 'ForceFilter' + s, ''),
-      H.dintTag('HMI_ForceZeroCounts' + s, 2048, { desc: 'Zero Force Counts ' + s }), H.boolTag('Engaged' + s), H.boolTag('OverForce' + s), H.boolTag('Seated' + s), H.boolTag('SeatedEarly' + s)]),
-    H.realTag('HMI_ForceLbPerCount', 0.0024, { desc: 'Force lb Per Count' }), H.realTag('HMI_EngageForce', 0.3, { desc: 'Tube Engaged Force lb' }), H.realTag('HMI_ForceMax', 4.0, { desc: 'Insertion Force Limit lb' }),
+      H.boolTag('Engaged' + s), H.boolTag('OverForce' + s), H.boolTag('Seated' + s), H.boolTag('SeatedEarly' + s)]),
+    H.realTag('HMI_EngageForce', 0.3, { desc: 'Tube Engaged Force lb' }), H.realTag('HMI_ForceMax', 4.0, { desc: 'Insertion Force Limit lb' }),
     H.realTag('HMI_SeatForce', 2.0, { desc: 'Seated Force lb' }), H.realTag('HMI_SeatWindow', 1.5, { desc: 'Seat Position Window mm' }), H.boolTag('DisableSeatJog'), H.boolTag('SeatJogDone'), H.boolTag('Oscillating'), H.dintTag('OscillateDirection', 0),
     H.copyTag(S01, 'ConsecFails', 'ConsecFails'),
     H.dintCommentTag('HMI_Momentary', [[0, 'Close Spike Gripper Upstream'], [1, 'Open Spike Gripper Upstream'], [2, 'Close Spike Gripper Downstream'], [3, 'Open Spike Gripper Downstream'], [4, 'Close Funnel Gripper Upstream'], [5, 'Open Funnel Gripper Upstream'], [6, 'Close Funnel Gripper Downstream'], [7, 'Open Funnel Gripper Downstream']]),
@@ -78,7 +78,8 @@ function build({ S01, S05, TRK, IDXB, PREFIX, STA, STAPRE }) {
   SIDES.forEach((s, i) => {
     R01.push([i === 0 ? 'Load cells: two EX600-AXA bytes to counts, counts to pounds, filtered' : '', 'MUL(i_LoadCell' + s + 'Byte1,256,LoadCell' + s + 'Counts)ADD(LoadCell' + s + 'Counts,i_LoadCell' + s + 'Byte0,LoadCell' + s + 'Counts);']);
     R01.push(['', 'LT(i_LoadCell' + s + 'Byte0,0)ADD(LoadCell' + s + 'Counts,256,LoadCell' + s + 'Counts);']);
-    R01.push(['', 'CPT(Force' + s + ',(LoadCell' + s + 'Counts-HMI_ForceZeroCounts' + s + ')*HMI_ForceLbPerCount);']);
+    // scaling in the ladder, no HMI zero / span (Jason, 2026-12-10): 12 mA = 2048 counts = 0 lb, a push drives the IN-UVI toward 4 mA = 5 lb
+    R01.push(['Force lb: a push drives 12 mA toward 4 mA, 2048 counts = 0 lb, 0.00244 lb per count (5 lb at 4 mA)', 'CPT(Force' + s + ',(2048-LoadCell' + s + 'Counts)*0.00244);']);
     R01.push(['', 'MovingAverage(ForceFilter' + s + ',Force' + s + ',10);']);
   });
   R01.push(['Escapement and dispenser handshakes', 'XIC(' + ESC + 'p_PartsPresented)OTE(PartsPresented);'], ['', 'XIC(' + ESC + 'p_EscapementGrippersOpen)OTE(EscapementGrippersOpen);'], ['', 'XIC(' + ESC + 'p_EscapementSafeForPick)OTE(EscapementSafeForPick);'], ['', 'XIC(' + ESC + 'p_RotariesReturned)OTE(EscapementClear);']);
