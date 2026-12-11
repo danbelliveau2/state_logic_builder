@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const D = 'X:/Electrical Dept/SDC Engineer/Deliveries/1163', B = D + '/build-inputs', O = B + '/out', H_ = D + '/_history';
-const ISO = new Date().toISOString().slice(0, 10), VERSION = '0.26';
+const ISO = new Date().toISOString().slice(0, 10), VERSION = '0.26.1';
 const NAME = '1163_L2S10_CoilRecovery';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -18,7 +18,7 @@ const table = (head, rows, widths) => '<table>' + (widths ? '<colgroup>' + width
   '<tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr>' + rows.map((r) => '<tr>' + r.map((x) => '<td>' + x + '</td>').join('') + '</tr>').join('\n') + '</table>';
 
 const html = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>1163 L2S10 / L2S14 Tube Coiler - Coil Recovery (v0.26)</title>
+<html><head><meta charset="utf-8"><title>1163 L2S10 / L2S14 Tube Coiler - Coil Recovery (v0.26.1)</title>
 <style>
 @page { size: 8.5in 11in; margin: 0.5in 0.55in; }
 body { font-family: Calibri, sans-serif; font-size: 9pt; color: #000; }
@@ -33,14 +33,14 @@ code { font-family: Consolas, monospace; font-size: 8pt; }
 p { margin: 0 0 5pt 0; }
 </style></head><body>
 <h1>1163 Haemonetics &ndash; L2S10 Blue Tube Coiler / L2S14 Clear Tube Coiler: coil recovery</h1>
-<p class="sub">v0.26, Dec 11 2026 &middot; programs L2_S10_BlueTubeCoiler and L2_S14_ClearTubeCoiler (same logic, own devices) &middot; base: Jason&rsquo;s Dec 11 program export of L2_S10 on the v0.25 project &middot; file 1163_Haemonetics.L5X</p>
+<p class="sub">v0.26.1, Dec 11 2026 &middot; programs L2_S10_BlueTubeCoiler and L2_S14_ClearTubeCoiler (same logic, own devices) &middot; base: Jason&rsquo;s Dec 11 program export of L2_S10 on the v0.25 project &middot; file 1163_Haemonetics.L5X</p>
 
 <h2>1. The rule</h2>
 <p>A tube held by the spike gripper is never released by initialization. Whatever stopped the station (fault, safety stop, manual, lockout, power cycle), the cycle picks up where the coil is and finishes it. State 100 runs only when nothing is held.</p>
 ${table(['Stop', 'What the heads do', 'On reset and Cycle Start'], [
   ['Safety stop (category 0)', 'STO drops every axis. Nothing is commanded: no MAS. Cams stay programmed in the controller (' + c('PositionCamStatus') + ' survives the drive disable).', 'State 0 &rarr; 2 &rarr; by situation (section 2).'],
   ['X drive fault mid coil', 'X stops on the drive. Z and R stay cammed to the X command; the X command re-reads the actual on enable (ask 116).', '2 &rarr; 121: the cammed heads are left alone, 25 &rarr; 28 (nothing to lock) &rarr; 31 moves X to place and the heads follow the profile to the coil end.'],
-  ['Z or R drive fault mid coil', 'The faulted head drops its cam. X stops: ' + c('MAS(iq_XAxis,XAxis_MAS_Fault,Move,Yes,XAxisMotionParameters.Decel,...)') + ' in state 127 at the decel entered for the coil move (Decel[1]).', '2 &rarr; 121: the un-cammed head moves to the profile position for where X stands, 28 locks it there, 31 finishes the coil.'],
+  ['Z or R drive fault mid coil', 'The faulted head drops its cam. X stops: ' + c('MAS(iq_XAxis,XAxis_MAS_Fault,Move,Yes,HMI_XAxis.Parameters.Decel[0],...)') + ' in state 127 at Decel[0] (ask 118).', '2 &rarr; 121: the un-cammed head moves to the profile position for where X stands, 28 locks it there, 31 finishes the coil.'],
   ['Any other fault (gripper, nest, timeout)', 'X stops as above if a move is in progress. Cams stay.', '2 &rarr; by situation.'],
   ['Manual mode mid coil', 'Auto cams released (' + c('MAS Position Cam') + ' on state 1 and not CamJog). The tube stays held; the manual cam jog form of 0.7.6 is unchanged.', 'Back to auto: 2 &rarr; by situation. A tube released by hand in manual: 100 fails that nest (Failure 101 / 141, Coil Interrupted warning).'],
   ['Power cycle', c('CoilStarted{Side}') + ' is an OTL/OTU latch, so it survives prescan.', '2 &rarr; by situation.'],
@@ -62,8 +62,8 @@ ${table(['Value', 'Computed as', 'Rung'], [
   [c('CamLockPosition'), 'X actual &minus; ' + c('HMI_XAxis.Parameters.Positions[1]') + ', clamped 0..CoilTravel; CoilTravel when ' + c('XAxisCoilStart.InPos') + ' (the unchanged normal cycle)', 'R03, states 121 and 28'],
   [c('RotaryProfileOffset'), 'RotaryCoilTravel &times; (CoilTravel &minus; m) / CoilTravel &nbsp;(the rotary profile is one straight segment)', 'R03, states 121 and 28'],
   [c('ZProfileOffset'), 'linear inside the ZCam segment that contains m: ZCam[k].Slave + (ZCam[k+1].Slave &minus; ZCam[k].Slave) &times; (m &minus; ZCam[k].Master) / (ZCam[k+1].Master &minus; ZCam[k].Master); segments beyond ' + c('ZCamLength') + ' ignored', 'R03, state 121'],
-  ['R target', c('HMI_RAxis{Side}.Parameters.Positions[0]') + ' + RotaryProfileOffset at ManualSpeed, Accel[0] / Decel[0]', 'R07 / R08 staging, MAM at 121 with ' + c('XIO(PositionCamStatus)')],
-  ['Z target', c('HMI_ZAxis{Side}.Parameters.Positions[3]') + ' + ZProfileOffset at ManualSpeed', 'R05 / R06 staging, MAM at 121 with ' + c('XIO(PositionCamStatus)')],
+  ['R target', c('HMI_RAxis{Side}.Parameters.Positions[0]') + ' + RotaryProfileOffset at AutoSpeed[0], Accel[0] / Decel[0]', 'R07 / R08 staging, MAM at 121 with ' + c('XIO(PositionCamStatus)')],
+  ['Z target', c('HMI_ZAxis{Side}.Parameters.Positions[3]') + ' + ZProfileOffset at AutoSpeed[0], Accel[0] / Decel[0]', 'R05 / R06 staging, MAM at 121 with ' + c('XIO(PositionCamStatus)')],
   ['121 &rarr; 25', 'each working side: cammed, or MAM.PC with R within 1.0 deg and Z within 0.2 mm of the target (literals, ask 112)', 'R02'],
   ['28 lock', c('MAPC(..., CoilStartPosition, CamLockPosition, New Cam, Command, Reverse Only)') + ' per axis, only with ' + c('PositionCamStatus') + ' off', 'R03'],
   ['Alarm 25 / 26', 'Waiting For Heads Upstream / Downstream To Profile: 5 s in 121 with a head off target', 'R20'],
@@ -102,9 +102,9 @@ ${table(['Routine', 'Rung', 'Was (export)', 'Now'], [
   ['R03', 'CamLockPosition, offsets', '&ndash;', 'two new rungs before the lock rungs (section 3)'],
   ['R03', 'Lock (28)', 'both MAPC at CoilTravel, unconditional', 'per axis with ' + c('XIO(PositionCamStatus)') + ', at CamLockPosition'],
   ['R03', 'Release (34)', 'at 34', '+ on state 1 and not CamJog while cammed'],
-  ['R04', 'Fault stop', '&ndash;', c('XIC(Status.State[127]) XIC(XAxis_MAM.IP) MAS(...Move, XAxisMotionParameters.Decel)')],
-  ['R05 / R06', 'Z staging + MAM', '118 branch', '121 branch: ManualSpeed, Positions[3] + ZProfileOffset; MAM at 121 only when not cammed'],
-  ['R07 / R08', 'R staging + MAM', '&ndash;', '121 branch: ManualSpeed, Positions[0] + RotaryProfileOffset; MAM at 121 only when not cammed'],
+  ['R04', 'Fault stop', '&ndash;', c('XIC(Status.State[127]) XIC(XAxis_MAM.IP) MAS(...Move, HMI_XAxis.Parameters.Decel[0])')],
+  ['R05 / R06', 'Z staging + MAM', '118 branch', '121 branch: Positions[3] + ZProfileOffset at AutoSpeed[0]; MAM at 121 only when not cammed'],
+  ['R07 / R08', 'R staging + MAM', '&ndash;', '121 branch: Positions[0] + RotaryProfileOffset at AutoSpeed[0]; MAM at 121 only when not cammed'],
   ['R20', 'Test / slow bypasses', c('XIO(TestStationMode)') + ', ' + c('XIO(SlowMode)'), c('XIO(Debug.0)') + ', ' + c('XIO(Debug.1)')],
   ['R20', 'Alarms 19 / 20', 'on CoilStarted at 100', 'on Attempt without Success at 100'],
   ['R20', 'Alarms 25 / 26', '&ndash;', 'Waiting For Heads Upstream / Downstream To Profile (121, 5 s)'],
@@ -114,7 +114,7 @@ ${table(['Added', 'Removed'], [
   [c('Initialized') + ' (v0.25), ' + c('Debug') + ' DINT (.0 Test Station Mode Toggle, .1 Slow Mode Toggle; 0), ' + c('CamLockPosition') + ', ' + c('RotaryProfileOffset') + ', ' + c('ZProfileOffset') + ' REAL, ' + c('ZCamLength') + ' DINT 8, ' + c('XAxis_MAS_Fault') + ' MOTION_INSTRUCTION; Alarm / AlarmList [27]; Status comment .STATE[121] Heads Back Onto The Profile',
     c('InitializedA') + ', ' + c('InitializedB') + ', ' + c('TestStationMode') + ', ' + c('SlowMode') + ', ' + c('HMI_Toggle') + ' (unused), ' + c('RotaryLimLow') + ' (unused); ' + c('HRTEST') + ' references (no such tag); Status comments .STATE[115] / [118]'],
 ])}
-<p>Rung count 276 (export) &rarr; 280; tags 309 &rarr; 310. L2_S14_ClearTubeCoiler is the same program with its name, alarm prefix, station numbers (14 / 13 / 12), FailureType 141 and its own tag values (176 carried from v0.25); 48 other programs and every module byte-identical to v0.25.</p>
+<p>0.26.1 (Jason&rsquo;s answers on 0.26): the fault stop at Decel[0] and the 121 move at AutoSpeed[0], five rung swaps per coiler, nothing else moved. Rung count 276 (export) &rarr; 280; tags 309 &rarr; 310. L2_S14_ClearTubeCoiler is the same program with its name, alarm prefix, station numbers (14 / 13 / 12), FailureType 141 and its own tag values (176 carried from v0.25); 48 other programs and every module byte-identical to v0.25.</p>
 
 <h2>5. Asks</h2>
 ${table(['#', 'Ask', 'Status'], [
@@ -125,7 +125,7 @@ ${table(['#', 'Ask', 'Status'], [
   ['115', 'StepMethod / OriginalMethod / SingleHeight stay program tags, StepMethod 1.', 'Jason &ndash; answered: default'],
   ['116', 'After an X drive fault the X command re-reads the actual on enable; the coil move resumes from there.', 'Jason &ndash; answered: accept'],
   ['117', 'InitializedB and the 115 / 118 held path replaced by the situation re-entries.', 'Jason &ndash; answered: default'],
-  ['118', 'A fault stops the X move at the decel entered for that move (Decel[1] for the coil move). Say if Decel[0] should be used instead. Also: the export compiled eight ZCam points for the two-point methods; MCCP length now follows the method.', 'Jason'],
+  ['118', 'A fault stops the X move at Decel[0] (0.26.1); the 121 move runs at AutoSpeed[0] like every auto move (0.26 had ManualSpeed). The export compiled eight ZCam points for the two-point methods; MCCP length now follows the method.', 'Jason &ndash; answered: Decel[0], auto speed'],
 ], ['24pt', '', '110pt'])}
 </body></html>
 `;
