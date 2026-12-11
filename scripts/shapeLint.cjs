@@ -84,11 +84,11 @@ const JOB = {
     [/^L2_S03_Dispenser(Upstream|Downstream)$/, [90, 75, 2, 'L2_S04_Dispenser moved: S10_FlexFeedConveyor follower half (~60 tags / 55 rungs) + Dosaset handshake (~15 / 12) +25 %']],
     // 1163 L2S6-L2S9 (2026-11-12): Epson tube insert - robot (V5.3 S08 form + a one-sensor nest opener + S04 force judge), soft cap gripper
     // (three pneumatics, S03 form), dispenser (the S04 clone)
-    [/^L2_S0[6-9]_InsertRobot$/, [140, 140, 12, 'S08_EpsonRobotPNP (~66 tags / 88 rungs) + S03 one-sensor cylinder (~10 / 6) + S04 load cell judge and ConsecFails (~20 / 14) +25 %; latches = force-watch memories (3) + tracking']],
+    [/^L2_S0[6-9]_InsertRobot$/, [140, 145, 12, 'consecutive failures once per cycle in the S03 form (3 rungs, Jason 1163 0.28, 2026-12-11); S08_EpsonRobotPNP (~66 tags / 88 rungs) + S03 one-sensor cylinder (~10 / 6) + S04 load cell judge and ConsecFails (~20 / 14) +25 %; latches = force-watch memories (3) + tracking']],
     [/^L2_S0[6-9]_SoftCapGripper$/, [90, 80, 2, 'S03_PartLoad pneumatics for a slide, a gripper and a nest opener (~45 tags / 40 rungs) + state engine block +25 %; latch = the held-cap memory']],
     [/^L2_S0[6-9]_Dispenser$/, [90, 75, 2, 'L2_S04_Dispenser clone: S10_FlexFeedConveyor follower half (~60 tags / 55 rungs) + Dosaset handshake (~15 / 12) +25 %']],
     // 1163 L2S12 / L2S13 (2026-11-13): the L2S6 forms again - robot and dispenser unchanged, the gripper locate-only (a slide and a gripper, no nest opener, no held-part memory)
-    [/^L2_S1[23]_InsertRobot$/, [140, 140, 12, 'L2_S06_InsertRobot (Jason v0.13): S08_EpsonRobotPNP + S03 one-sensor cylinder + S04 load cell judge and ConsecFails +25 %; latches = force-watch memories (3) + tracking']],
+    [/^L2_S1[23]_InsertRobot$/, [140, 145, 12, 'consecutive failures once per cycle in the S03 form (3 rungs, Jason 1163 0.28, 2026-12-11); L2_S06_InsertRobot (Jason v0.13): S08_EpsonRobotPNP + S03 one-sensor cylinder + S04 load cell judge and ConsecFails +25 %; latches = force-watch memories (3) + tracking']],
     [/^L2_S1[23]_YSiteGripper$/, [75, 65, 0, 'L2_S06_SoftCapGripper less the nest opener and the held-cap memory: S03_PartLoad pneumatics for a slide and a gripper (~35 tags / 32 rungs) + state engine block +25 %']],
     [/^L2_S1[23]_Dispenser$/, [90, 75, 2, 'L2_S06_Dispenser clone: S10_FlexFeedConveyor follower half (~60 tags / 55 rungs) + Dosaset handshake (~15 / 12) +25 %']],
     // 1163 L2S11 + transfer conveyor pick (2026-12-02): the L2S10 two-head form on one axis with pneumatic heads; the escapement form without a shuttle
