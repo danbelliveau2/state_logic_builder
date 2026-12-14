@@ -17,7 +17,7 @@ function build({ S01, cfg }) {
   const alarms = ['Waiting For Y Site Gripper Z To Extend', 'Waiting For Y Site Gripper Z To Retract', 'Waiting For Y Site Gripper To Close', 'Waiting For Y Site Gripper To Open', 'Waiting For Tube Insertion', 'Waiting For Robot Clear Of Y Site'];
 
   const tags = [
-    ...C.engineTags(S01, cfg.prefix, stateComments, alarms, []),
+    ...C.engineTags(S01, cfg.prefix, stateComments, alarms, []), H.boolTag('SingleCycle'), H.boolTag('SingleDisableTracking'),
     H.boolTag('i_YSiteGripperZRetracted', { usage: 'Input', desc: 'Y Site Gripper Z Retracted' }),
     H.boolTag('q_ExtendYSiteGripperZ', { usage: 'Output', desc: 'Extend Y Site Gripper Z' }), H.boolTag('q_RetractYSiteGripperZ', { usage: 'Output', desc: 'Retract Y Site Gripper Z' }),
     H.boolTag('q_CloseYSiteGripper', { usage: 'Output', desc: 'Close Y Site Gripper' }), H.boolTag('q_OpenYSiteGripper', { usage: 'Output', desc: 'Open Y Site Gripper' }),
@@ -39,7 +39,7 @@ function build({ S01, cfg }) {
     ['', 'XIO(i_YSiteGripperZRetracted)XIC(q_ExtendYSiteGripperZ)XIO(q_RetractYSiteGripperZ)TON(YSiteGripperZExtendedDelay,?,?)XIC(YSiteGripperZExtendedDelay.DN)OTE(YSiteGripperZExtended);'],
     ['Y site gripper: commanded state plus delay', 'XIC(q_CloseYSiteGripper)XIO(q_OpenYSiteGripper)TON(CloseYSiteGripperDelay,?,?)XIC(CloseYSiteGripperDelay.DN)OTE(YSiteGripperClosed);'],
     ['', 'XIC(q_OpenYSiteGripper)XIO(q_CloseYSiteGripper)TON(OpenYSiteGripperDelay,?,?)XIC(OpenYSiteGripperDelay.DN)OTE(YSiteGripperOpened);'],
-    ...C.logicInputs({ sides: [cfg.ab], dial: false,
+    ...C.logicInputs({ sides: [cfg.ab], dial: true, nestSides: [],
       initialized: 'XIC(YSiteGripperZRetracted)XIC(YSiteGripperOpened)',
       lockoutRungs: [['Lockout', 'XIC(' + C.OP + 'Lockout' + cfg.ab + ')XIO(ManualMode)OTE(Lockout);']],
       dryRunRungs: [['Dry run logic (can add supervisor dry run condition if needed as parallel branch)', '[XIC(' + C.OP + 'DryRun' + cfg.ab + ') ,XIC(g_HMI_DryRun) ]OTE(DryRun);']] }),

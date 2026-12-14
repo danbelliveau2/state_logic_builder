@@ -13,7 +13,7 @@ function build({ S01, cfg }) {
     100: 'Initialization Wait For Dispenser', 103: 'Initialization Reset Pulse', 106: 'Initialization Start Pulse', 109: 'Initialization Wait For Adapter' };
   const alarms = ['Dispenser Alarm', 'Waiting For Dispenser Ready', 'Waiting For Tube Out Of Dispenser', 'Dispenser Adapter Mismatch'];
   const tags = [
-    ...C.engineTags(S01, cfg.prefix, stateComments, alarms, []),
+    ...C.engineTags(S01, cfg.prefix, stateComments, alarms, []), H.boolTag('SingleCycle'), H.boolTag('SingleDisableTracking'),
     H.boolTag('i_AdapterBit0', { usage: 'Input', desc: 'Adapter Echo Bit 0' }), H.boolTag('i_AdapterBit1', { usage: 'Input', desc: 'Adapter Echo Bit 1' }),
     H.boolTag('i_DispenserReady', { usage: 'Input', desc: 'Dispenser Ready' }), H.boolTag('i_DispenserAlarmOK', { usage: 'Input', desc: 'Dispenser Alarm Output' }),
     H.boolTag('q_AdapterBit0', { usage: 'Output', desc: 'Adapter Select Bit 0' }), H.boolTag('q_AdapterBit1', { usage: 'Output', desc: 'Adapter Select Bit 1' }),
@@ -30,7 +30,7 @@ function build({ S01, cfg }) {
     ['Adapter echo matches the selected adapter', '[XIC(q_AdapterBit0) XIC(i_AdapterBit0) ,XIO(q_AdapterBit0) XIO(i_AdapterBit0) ][XIC(q_AdapterBit1) XIC(i_AdapterBit1) ,XIO(q_AdapterBit1) XIO(i_AdapterBit1) ]OTE(AdapterAtPosition);'],
     ['Dip request and tube out from the robot', 'XIC(' + ROB + 'p_DispenseRequest)OTE(DispenseRequest);'],
     ['', 'XIC(' + ROB + 'p_TubeOutOfDispenser)OTE(TubeOut);'],
-    ...C.logicInputs({ sides: [AB], dial: false, initialized: 'XIC(PlcModeEntered)XIC(i_DispenserReady)XIC(i_DispenserAlarmOK)XIC(AdapterAtPosition)',
+    ...C.logicInputs({ sides: [AB], dial: true, nestSides: [], initialized: 'XIC(PlcModeEntered)XIC(i_DispenserReady)XIC(i_DispenserAlarmOK)XIC(AdapterAtPosition)',
       lockoutRungs: [['Lockout', 'XIC(' + C.OP + 'Lockout' + AB + ')XIO(ManualMode)OTE(Lockout);']],
       dryRunRungs: [['Dry run logic (can add supervisor dry run condition if needed as parallel branch)', '[XIC(' + C.OP + 'DryRun' + AB + ') ,XIC(g_HMI_DryRun) ]OTE(DryRun);']] }),
     ...C.clearMomentary(),

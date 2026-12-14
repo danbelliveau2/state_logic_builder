@@ -19,7 +19,7 @@ function build({ S01, cfg }) {
     'Waiting For Soft Cap Nest To Open', 'Waiting For Soft Cap Nest To Close', 'Waiting For Tube Insertion', 'Waiting For Robot Clear Of Soft Cap'];
 
   const tags = [
-    ...C.engineTags(S01, cfg.prefix, stateComments, alarms, []),
+    ...C.engineTags(S01, cfg.prefix, stateComments, alarms, []), H.boolTag('SingleCycle'), H.boolTag('SingleDisableTracking'),
     H.boolTag('i_SoftCapNestOpenerRetracted', { usage: 'Input', desc: 'Soft Cap Nest Opener Retracted' }), H.boolTag('i_SoftCapGripperZRetracted', { usage: 'Input', desc: 'Soft Cap Gripper Z Retracted' }),
     H.boolTag('q_ExtendSoftCapNestOpener', { usage: 'Output', desc: 'Open Soft Cap Nest' }), H.boolTag('q_RetractSoftCapNestOpener', { usage: 'Output', desc: 'Close Soft Cap Nest' }),
     H.boolTag('q_ExtendSoftCapGripperZ', { usage: 'Output', desc: 'Extend Soft Cap Gripper Z' }), H.boolTag('q_RetractSoftCapGripperZ', { usage: 'Output', desc: 'Retract Soft Cap Gripper Z' }),
@@ -45,7 +45,7 @@ function build({ S01, cfg }) {
     ['', 'XIO(i_SoftCapGripperZRetracted)XIC(q_ExtendSoftCapGripperZ)XIO(q_RetractSoftCapGripperZ)TON(SoftCapGripperZExtendedDelay,?,?)XIC(SoftCapGripperZExtendedDelay.DN)OTE(SoftCapGripperZExtended);'],
     ['Soft cap gripper: commanded state plus delay', 'XIC(q_CloseSoftCapGripper)XIO(q_OpenSoftCapGripper)TON(CloseSoftCapGripperDelay,?,?)XIC(CloseSoftCapGripperDelay.DN)OTE(SoftCapGripperClosed);'],
     ['', 'XIC(q_OpenSoftCapGripper)XIO(q_CloseSoftCapGripper)TON(OpenSoftCapGripperDelay,?,?)XIC(OpenSoftCapGripperDelay.DN)OTE(SoftCapGripperOpened);'],
-    ...C.logicInputs({ sides: [cfg.ab], dial: false,
+    ...C.logicInputs({ sides: [cfg.ab], dial: true, nestSides: [],
       initialized: 'XIC(SoftCapGripperZRetracted)[XIO(HoldingCap) XIC(SoftCapNestOpenerRetracted) XIC(SoftCapGripperOpened) ,XIC(HoldingCap) XIC(SoftCapGripperClosed) ]',
       lockoutRungs: [['Lockout', 'XIC(' + C.OP + 'Lockout' + cfg.ab + ')XIO(ManualMode)OTE(Lockout);']],
       dryRunRungs: [['Dry run logic (can add supervisor dry run condition if needed as parallel branch)', '[XIC(' + C.OP + 'DryRun' + cfg.ab + ') ,XIC(g_HMI_DryRun) ]OTE(DryRun);']] }),

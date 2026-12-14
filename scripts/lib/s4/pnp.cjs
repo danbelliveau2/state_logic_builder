@@ -110,7 +110,7 @@ function build({ S01, S05, TRK, IDXB, PREFIX, STA, STAPRE }) {
   const R02 = [
     ...C.r02Head([]),
     ['State 4: Start of sequence, wait for the index with the head at pick; holding spikes it re-enters by the head position', '[XIC(Status.State[3]) XIC(Initialized) ,XIC(Status.State[52]) ,XIC(Status.State[124]) ]XIC(CycleRunning)XIO(Lockout)MOVE(4,Control.StateReg);'],
-    ['State 7: Nests on station and spikes presented, close the funnel grippers on the tubes', st(4) + 'XIO(Holding)XIC(' + C.IDX + 'q_WaitStationsComplete)[XIC(WorkUpstream) ,XIC(WorkDownstream) ]XIC(PartsPresented)XIC(SS_OK)MOVE(7,Control.StateReg)XIO(SingleDisableTracking)[XIC(WorkUpstream) OTL(' + trk('Upstream', 'Attempt') + ') ,XIC(WorkDownstream) OTL(' + trk('Downstream', 'Attempt') + ') ];'],
+    ['State 7: Nests on station and spikes presented, close the funnel grippers on the tubes', st(4) + 'XIO(Holding)[XIC(' + C.IDX + 'q_WaitStationsComplete) [XIC(WorkUpstream) ,XIC(WorkDownstream) ] ,XIC(SS) ]XIC(PartsPresented)XIC(SS_OK)MOVE(7,Control.StateReg)XIO(SingleDisableTracking)[XIC(WorkUpstream) OTL(' + trk('Upstream', 'Attempt') + ') ,XIC(WorkDownstream) OTL(' + trk('Downstream', 'Attempt') + ') ];'],
     ['State 10: Lower the Z axis to pick while the escapement holds still', st(7) + 'XIC(FunnelGripperUpstreamClosed)XIC(FunnelGripperDownstreamClosed)XIC(EscapementSafeForPick)XIC(SS_OK)MOVE(10,Control.StateReg);'],
     ['State 13: Close the spike grippers', st(10) + atZ('ZAxisPick') + 'XIC(SS_OK)MOVE(13,Control.StateReg);'],
     ['State 16: Wait for the escapement to release the spikes', '[' + st(13) + ' ' + everyHead((s) => 'XIC(SpikeGripper' + s + 'Closed)') + ' ,' + resume + ' XIC(XAxisPick.InPos) XIC(ZAxisPick.InPos) ]XIC(SS_OK)MOVE(16,Control.StateReg);'],

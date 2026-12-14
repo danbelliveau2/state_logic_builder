@@ -112,11 +112,11 @@ function build({ S01, S04, S05, TRK, PREFIX, STA, STAPRE }) {
   const atPick = '[XIO(PickPassB) XIC(XAxisPickA.InPos) ,XIC(PickPassB) XIC(XAxisPickB.InPos) ]';
   const movedToPick = '[XIO(PickPassB) XIC(XAxisPickA.InPos) ,XIC(PickPassB) XIC(XAxisPickB.InPos) ]XIC(XAxis_MAM.PC)';
   // re-entry by position with a held part (S04 form); every re-entry branch also waits on the indexer (Jason 2026-12-03, 0.18.1 return)
-  const re = (cond) => st(4) + ' XIC(Holding) XIC(' + C.IDX + 'q_WaitStationsComplete) ' + cond;
+  const re = (cond) => st(4) + ' XIC(Holding) [XIC(' + C.IDX + 'q_WaitStationsComplete) ,XIC(SS) ] ' + cond;
   const R02 = [
     ...C.r02Head([]),
     ['State 4: Start of sequence, wait for the index with the head over the pick; holding parts it re-enters by the head position', '[XIC(Status.State[3]) XIC(Initialized) ,XIC(Status.State[' + CC + ']) ,XIC(Status.State[124]) ]XIC(CycleRunning)XIO(Lockout)MOVE(4,Control.StateReg);'],
-    ['State 7: Nests on station and pallets ready, lower the working heads to the pallets', st(4) + 'XIO(Holding)XIC(' + C.IDX + 'q_WaitStationsComplete)[XIC(WorkUpstream) ,XIC(WorkDownstream) ]XIC(PickSafeForPnp)' + atPick + 'XIC(SS_OK)MOVE(7,Control.StateReg)XIO(SingleDisableTracking)[XIC(WorkUpstream) OTL(' + trk('Upstream', 'Attempt') + ') ,XIC(WorkDownstream) OTL(' + trk('Downstream', 'Attempt') + ') ];'],
+    ['State 7: Nests on station and pallets ready, lower the working heads to the pallets', st(4) + 'XIO(Holding)[XIC(' + C.IDX + 'q_WaitStationsComplete) [XIC(WorkUpstream) ,XIC(WorkDownstream) ] ,XIC(SS) ]XIC(PickSafeForPnp)' + atPick + 'XIC(SS_OK)MOVE(7,Control.StateReg)XIO(SingleDisableTracking)[XIC(WorkUpstream) OTL(' + trk('Upstream', 'Attempt') + ') ,XIC(WorkDownstream) OTL(' + trk('Downstream', 'Attempt') + ') ];'],
     ['State 10: Close the grippers on the parts', st(7) + everyHead((s) => 'XIC(ZAxis' + s + 'Extended)') + 'XIC(SS_OK)MOVE(10,Control.StateReg);'],
     ['State 13: Extend the nest openers', st(10) + everyHead((s) => 'XIC(Gripper' + s + 'Closed)') + 'XIC(SS_OK)MOVE(13,Control.StateReg);'],
     ['State 16: Lift the parts out of the pallets', '[' + st(13) + ' ' + everyHead((s) => 'XIC(NestOpener' + s + 'Extended)') + ' ,' + re(anyZDown + ' XIO(XAxisPlace.InPos)') + ' ]XIC(SS_OK)MOVE(16,Control.StateReg);'],

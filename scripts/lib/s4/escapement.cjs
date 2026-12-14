@@ -28,7 +28,7 @@ function build({ S01, S05, PREFIX, STA }) {
   const ranges = [['XAxisLoadUpstream', 0, 5, 'At Upstream Load'], ['XAxisLoadDownstream', 1, 5, 'At Downstream Load'], ['XAxisPick', 2, 5, 'At Pick Position'], ['XAxisRejectUpstream', 3, 5, 'At Upstream Reject'], ['XAxisRejectDownstream', 4, 5, 'At Downstream Reject']];
 
   const tags = [
-    ...C.engineTags(S01, PREFIX, stateComments, alarms, servo.list),
+    ...C.engineTags(S01, PREFIX, stateComments, alarms, servo.list), H.boolTag('SingleCycle'), H.boolTag('SingleDisableTracking'),
     ...V.servoTags(S01, S05, 'XAxis', { label: 'Shuttle Axis', positions: [0, 200, 300, 0, 0], ranges }),
     H.boolTag('i_EscapementRetracted', { usage: 'Input', desc: 'Blade Retracted' }), H.boolTag('i_SpikePresent', { usage: 'Input', desc: 'Spike Present' }), H.boolTag('i_CapPresent', { usage: 'Input', desc: 'Cap Present On Spike' }),
     ...SIDES.flatMap((s) => [H.boolTag('i_Rotary' + s + 'Extended', { usage: 'Input', desc: 'Rotary ' + s + ' Presented' }), H.boolTag('i_Rotary' + s + 'Retracted', { usage: 'Input', desc: 'Rotary ' + s + ' Returned' })]),
@@ -77,7 +77,7 @@ function build({ S01, S05, PREFIX, STA }) {
   R01.push(['', '[XIC(HeldUpstream) ,XIC(HeldDownstream) ]OTE(AnyHeld);']);
   R01.push(['', SIDES.map((s) => '[XIC(Held' + s + ') XIC(RotaryGripper' + s + 'Closed) ,XIO(Held' + s + ') XIC(RotaryGripper' + s + 'Opened) ]').join('') + 'OTE(GrippersMatchHeld);']);
   R01.push(...C.logicInputs({
-    sides: ['A', 'B'], dial: false,
+    sides: ['A', 'B'], dial: true, nestSides: [],
     initialized: 'XIC(EscapementExtended)XIC(GrippersMatchHeld)[XIO(AnyHeld) XIC(RotaryUpstreamRetracted) XIC(RotaryDownstreamRetracted) XIC(XAxisLoadUpstream.InPos) ,XIC(AnyHeld) [XIC(XAxisLoadUpstream.InPos) ,XIC(XAxisLoadDownstream.InPos) ,XIC(XAxisPick.InPos) ] [XIC(RotaryUpstreamRetracted) XIC(RotaryDownstreamRetracted) ,XIC(RotariesPresented) ] ]',
     lockoutRungs: [['Lockout per side, station lockout when both', 'XIC(' + C.OP + 'LockoutA)XIO(ManualMode)OTE(LockoutUpstream);'], ['', 'XIC(' + C.OP + 'LockoutB)XIO(ManualMode)OTE(LockoutDownstream);'], ['', 'XIC(LockoutUpstream)XIC(LockoutDownstream)OTE(Lockout);']],
     dryRunRungs: [['Dry run logic (can add supervisor dry run condition if needed as parallel branch)', '[XIC(' + C.OP + 'DryRunA) ,XIC(g_HMI_DryRun) ]OTE(DryRunUpstream);'], ['', '[XIC(' + C.OP + 'DryRunB) ,XIC(g_HMI_DryRun) ]OTE(DryRunDownstream);']],
