@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!--State Logic Engine For 128 States-->
-<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="37.00" TargetName="State_Engine_128Max" TargetType="AddOnInstructionDefinition" TargetClass="Standard" TargetRevision="5.1 " TargetLastEdited="2026-10-26T13:47:19.162Z" ContainsContext="true" ExportDate="Mon Oct 26 10:48:45 2026" ExportOptions="References NoRawData L5KData DecoratedData Context Dependencies ForceProtectedEncoding AllProjDocTrans">
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="37.00" TargetName="State_Engine_128Max" TargetType="AddOnInstructionDefinition" TargetClass="Standard" TargetRevision="5.2 " TargetLastEdited="2026-12-14T21:35:06.924Z" ContainsContext="true" ExportDate="Mon Oct 26 10:48:45 2026" ExportOptions="References NoRawData L5KData DecoratedData Context Dependencies ForceProtectedEncoding AllProjDocTrans">
 <Controller Use="Context" Name="SoftwareStandardization">
 <DataTypes Use="Context">
 <DataType Name="StateLogicControl" Family="NoFamily" Class="User">
@@ -70,7 +70,7 @@
 </DataType>
 </DataTypes>
 <AddOnInstructionDefinitions Use="Context">
-<AddOnInstructionDefinition Use="Target" Name="State_Engine_128Max" Class="Standard" Revision="5.1" Vendor="Steven Douglas Corp." ExecutePrescan="false" ExecutePostscan="false" ExecuteEnableInFalse="false" CreatedDate="2013-06-25T13:55:13.933Z" CreatedBy="BillHambyLaptop\Bill" EditedDate="2026-11-13T16:21:03.211Z"
+<AddOnInstructionDefinition Use="Target" Name="State_Engine_128Max" Class="Standard" Revision="5.2" Vendor="Steven Douglas Corp." ExecutePrescan="false" ExecutePostscan="false" ExecuteEnableInFalse="false" CreatedDate="2013-06-25T13:55:13.933Z" CreatedBy="BillHambyLaptop\Bill" EditedDate="2026-12-14T21:35:06.924Z"
  EditedBy="STEVENDOUGLAS\jperry" SoftwareRevision="v37.00">
 <Description>
 <![CDATA[State Logic Engine For 128 States]]>
@@ -81,7 +81,8 @@
 -4.1 optimizations
 -4.2 optimizations. Ena--Timer bits no longer needed.
 -5.0 added integrated state history array (variable length) 1/14/23 D.G.
--5.1 StateDuration[128] replaced by CurrentStateDuration and a variable-length StateDurationHistory (ms per visit, shifted with the state history) 11/13/26]]>
+-5.1 StateDuration[128] replaced by CurrentStateDuration and a variable-length StateDurationHistory (ms per visit, shifted with the state history) 11/13/26
+-5.2 StateDurationHistory[i] is the ms of StateHistoryArray[i]: index 0 runs live, the state just left is finished before the shift 12/14/26]]>
 </RevisionNote>
 <Parameters>
 <Parameter Name="EnableIn" TagType="Base" DataType="BOOL" Usage="Input" Radix="Decimal" Required="false" Visible="false" ExternalAccess="Read Only">
@@ -385,174 +386,186 @@
 <![CDATA[	localStatus.CurrentStateDuration := StateDurationTimer.ACC;]]>
 </Line>
 <Line Number="15">
-<![CDATA[]]>
+<![CDATA[	StateDurationHistory[0] := StateDurationTimer.ACC;]]>
 </Line>
 <Line Number="16">
-<![CDATA[	//State Fault Timer]]>
+<![CDATA[]]>
 </Line>
 <Line Number="17">
-<![CDATA[	IF (StateDurationTimer.ACC >= StateLogicControl.FaultTime ) THEN]]>
+<![CDATA[	//State Fault Timer]]>
 </Line>
 <Line Number="18">
-<![CDATA[		localStatus.TimeoutFlt := 1;]]>
+<![CDATA[	IF (StateDurationTimer.ACC >= StateLogicControl.FaultTime ) THEN]]>
 </Line>
 <Line Number="19">
-<![CDATA[	ELSE]]>
+<![CDATA[		localStatus.TimeoutFlt := 1;]]>
 </Line>
 <Line Number="20">
-<![CDATA[		localStatus.TimeoutFlt := 0;]]>
+<![CDATA[	ELSE]]>
 </Line>
 <Line Number="21">
-<![CDATA[	END_IF;]]>
+<![CDATA[		localStatus.TimeoutFlt := 0;]]>
 </Line>
 <Line Number="22">
-<![CDATA[]]>
+<![CDATA[	END_IF;]]>
 </Line>
 <Line Number="23">
 <![CDATA[]]>
 </Line>
 <Line Number="24">
-<![CDATA[	//State Transition Timer]]>
+<![CDATA[]]>
 </Line>
 <Line Number="25">
-<![CDATA[	IF (StateDurationTimer.ACC >= StateLogicControl.TransitionTime) THEN]]>
+<![CDATA[	//State Transition Timer]]>
 </Line>
 <Line Number="26">
-<![CDATA[		localStatus.TransitionTimerDone := 1;]]>
+<![CDATA[	IF (StateDurationTimer.ACC >= StateLogicControl.TransitionTime) THEN]]>
 </Line>
 <Line Number="27">
-<![CDATA[	ELSE]]>
+<![CDATA[		localStatus.TransitionTimerDone := 1;]]>
 </Line>
 <Line Number="28">
-<![CDATA[		localStatus.TransitionTimerDone := 0;]]>
+<![CDATA[	ELSE]]>
 </Line>
 <Line Number="29">
-<![CDATA[	END_IF;]]>
+<![CDATA[		localStatus.TransitionTimerDone := 0;]]>
 </Line>
 <Line Number="30">
-<![CDATA[ELSE]]>
+<![CDATA[	END_IF;]]>
 </Line>
 <Line Number="31">
-<![CDATA[	//Previous State not Current State: State Change Occurred.]]>
+<![CDATA[ELSE]]>
 </Line>
 <Line Number="32">
-<![CDATA[	localStatus.StateChangeOccurred_OS := 1;]]>
+<![CDATA[	//Previous State not Current State: State Change Occurred.]]>
 </Line>
 <Line Number="33">
-<![CDATA[	localStatus.PreviousState := StateReg_Prev;]]>
+<![CDATA[	localStatus.StateChangeOccurred_OS := 1;]]>
 </Line>
 <Line Number="34">
-<![CDATA[	StateReg_Prev := StateLogicControl.StateReg;]]>
+<![CDATA[	localStatus.PreviousState := StateReg_Prev;]]>
 </Line>
 <Line Number="35">
-<![CDATA[	]]>
+<![CDATA[	StateReg_Prev := StateLogicControl.StateReg;]]>
 </Line>
 <Line Number="36">
-<![CDATA[	//Shift state history array and store last state in index 0]]>
+<![CDATA[	]]>
 </Line>
 <Line Number="37">
-<![CDATA[	if HistoryArraySize > 1 then //history array size of 1 would cause an array index out of bounds controller fault]]>
+<![CDATA[	//Finish the duration of the state just left; index 0 of both arrays is the state just entered]]>
 </Line>
 <Line Number="38">
-<![CDATA[		for i := HistoryArraySize-1 to 1 by -1 do]]>
-</Line>
-<Line Number="39">
-<![CDATA[			StateHistoryArray[i] := StateHistoryArray[i-1];]]>
-</Line>
-<Line Number="40">
-<![CDATA[		end_for;]]>
-</Line>
-<Line Number="41">
-<![CDATA[	end_if;]]>
-</Line>
-<Line Number="42">
-<![CDATA[	StateHistoryArray[0] := StateReg_Prev;]]>
-</Line>
-<Line Number="43">
-<![CDATA[]]>
-</Line>
-<Line Number="44">
-<![CDATA[	//Shift state duration history the same way; index i of both arrays is the same visit]]>
-</Line>
-<Line Number="45">
-<![CDATA[	if DurationArraySize > 1 then]]>
-</Line>
-<Line Number="46">
-<![CDATA[		for i := DurationArraySize-1 to 1 by -1 do]]>
-</Line>
-<Line Number="47">
-<![CDATA[			StateDurationHistory[i] := StateDurationHistory[i-1];]]>
-</Line>
-<Line Number="48">
-<![CDATA[		end_for;]]>
-</Line>
-<Line Number="49">
-<![CDATA[	end_if;]]>
-</Line>
-<Line Number="50">
 <![CDATA[	StateDurationHistory[0] := StateDurationTimer.ACC;]]>
 </Line>
+<Line Number="39">
+<![CDATA[]]>
+</Line>
+<Line Number="40">
+<![CDATA[	//Shift state history array and store last state in index 0]]>
+</Line>
+<Line Number="41">
+<![CDATA[	if HistoryArraySize > 1 then //history array size of 1 would cause an array index out of bounds controller fault]]>
+</Line>
+<Line Number="42">
+<![CDATA[		for i := HistoryArraySize-1 to 1 by -1 do]]>
+</Line>
+<Line Number="43">
+<![CDATA[			StateHistoryArray[i] := StateHistoryArray[i-1];]]>
+</Line>
+<Line Number="44">
+<![CDATA[		end_for;]]>
+</Line>
+<Line Number="45">
+<![CDATA[	end_if;]]>
+</Line>
+<Line Number="46">
+<![CDATA[	StateHistoryArray[0] := StateReg_Prev;]]>
+</Line>
+<Line Number="47">
+<![CDATA[]]>
+</Line>
+<Line Number="48">
+<![CDATA[	//Shift state duration history the same way; index i of both arrays is the same visit]]>
+</Line>
+<Line Number="49">
+<![CDATA[	if DurationArraySize > 1 then]]>
+</Line>
+<Line Number="50">
+<![CDATA[		for i := DurationArraySize-1 to 1 by -1 do]]>
+</Line>
 <Line Number="51">
-<![CDATA[	localStatus.CurrentStateDuration := 0;]]>
+<![CDATA[			StateDurationHistory[i] := StateDurationHistory[i-1];]]>
 </Line>
 <Line Number="52">
-<![CDATA[]]>
+<![CDATA[		end_for;]]>
 </Line>
 <Line Number="53">
-<![CDATA[	StateDurationTimer.Reset := 1;]]>
+<![CDATA[	end_if;]]>
 </Line>
 <Line Number="54">
-<![CDATA[	StateDurationTimer.TimerEnable := 0;]]>
+<![CDATA[	StateDurationHistory[0] := 0;]]>
 </Line>
 <Line Number="55">
-<![CDATA[	//Default to DINT Max value.]]>
+<![CDATA[	localStatus.CurrentStateDuration := 0;]]>
 </Line>
 <Line Number="56">
-<![CDATA[	//EnaTransitionTimer and EnaFaultTimer bits kept for legacy compatibility]]>
-</Line>
-<Line Number="57">
-<![CDATA[	StateLogicControl.TransitionTime := 2147483647;]]>
-</Line>
-<Line Number="58">
-<![CDATA[	StateLogicControl.FaultTime := 2147483647;]]>
-</Line>
-<Line Number="59">
 <![CDATA[]]>
 </Line>
+<Line Number="57">
+<![CDATA[	StateDurationTimer.Reset := 1;]]>
+</Line>
+<Line Number="58">
+<![CDATA[	StateDurationTimer.TimerEnable := 0;]]>
+</Line>
+<Line Number="59">
+<![CDATA[	//Default to DINT Max value.]]>
+</Line>
 <Line Number="60">
-<![CDATA[	localStatus.TimeoutFlt := 0;]]>
+<![CDATA[	//EnaTransitionTimer and EnaFaultTimer bits kept for legacy compatibility]]>
 </Line>
 <Line Number="61">
-<![CDATA[	localStatus.TransitionTimerDone := 0;]]>
+<![CDATA[	StateLogicControl.TransitionTime := 2147483647;]]>
 </Line>
 <Line Number="62">
-<![CDATA[END_IF;]]>
+<![CDATA[	StateLogicControl.FaultTime := 2147483647;]]>
 </Line>
 <Line Number="63">
 <![CDATA[]]>
 </Line>
 <Line Number="64">
-<![CDATA[//Set the State Bit, clear all other bits.]]>
+<![CDATA[	localStatus.TimeoutFlt := 0;]]>
 </Line>
 <Line Number="65">
-<![CDATA[FOR i := 0 TO 127 DO]]>
+<![CDATA[	localStatus.TransitionTimerDone := 0;]]>
 </Line>
 <Line Number="66">
-<![CDATA[	localStatus.State[i] := 0;]]>
+<![CDATA[END_IF;]]>
 </Line>
 <Line Number="67">
-<![CDATA[END_FOR;]]>
-</Line>
-<Line Number="68">
-<![CDATA[localStatus.State[StateLogicControl.StateReg] := 1;]]>
-</Line>
-<Line Number="69">
 <![CDATA[]]>
 </Line>
+<Line Number="68">
+<![CDATA[//Set the State Bit, clear all other bits.]]>
+</Line>
+<Line Number="69">
+<![CDATA[FOR i := 0 TO 127 DO]]>
+</Line>
 <Line Number="70">
-<![CDATA[COP(localStatus, StateLogicStatus, 1);]]>
+<![CDATA[	localStatus.State[i] := 0;]]>
 </Line>
 <Line Number="71">
+<![CDATA[END_FOR;]]>
+</Line>
+<Line Number="72">
+<![CDATA[localStatus.State[StateLogicControl.StateReg] := 1;]]>
+</Line>
+<Line Number="73">
+<![CDATA[]]>
+</Line>
+<Line Number="74">
+<![CDATA[COP(localStatus, StateLogicStatus, 1);]]>
+</Line>
+<Line Number="75">
 <![CDATA[]]>
 </Line>
 </STContent>

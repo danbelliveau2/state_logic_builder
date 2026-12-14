@@ -1,11 +1,13 @@
 'use strict';
-// Bring an L5X up to the current State_Engine_128Max standard, 5.1 (Jason verified 2026-11-13; 5.0 was 2026-10-26):
+// Bring an L5X up to the current State_Engine_128Max standard, 5.2 (2026-12-14: StateDurationHistory[i] is the ms of
+// StateHistory[i]; 5.1 verified 2026-11-13; 5.0 was 2026-10-26):
 //   - a pre-5.0 or 5.0 file: replaces the AOI and the StateLogicStatus UDT with the 5.0 standard, widens every
-//     StateLogicStatus tag and AOI instance tag to the 5.0 data image, then applyDurationHistory.cjs takes it to 5.1
+//     StateLogicStatus tag and AOI instance tag to the 5.0 data image, then applyDurationHistory.cjs takes it to 5.2
 //     (CurrentStateDuration instead of StateDuration[128], StateDurationHistory DINT[10] per program, 5-arg call)
-//   - a 5.1 file: AOI and UDT compared with the 5.1 standard, replaced only when the logic differs
+//   - a 5.1 / 5.2 file: AOI and UDT compared with the 5.2 standard, replaced only when the logic differs
 //   - replaces the standard AOIs the dial template owns (LightControl, Jason 2026-11-03) when their logic differs
-// Source of truth: plc-reference/standard/aoi/{State_Engine_128Max,StateLogicStatus}.L5X (5.1; the _v5.0 copies
+//   - MovingAverage 1.1 (2026-12-14): AOI replaced and every instance tag widened - applyMovingAverage.cjs
+// Source of truth: plc-reference/standard/aoi/{State_Engine_128Max,StateLogicStatus,MovingAverage}.L5X (the _v5.0 copies
 //   are the widening step's image) and plc-reference/training-material/SDC Standard Templates/SoftwareStandardization.L5X
 //
 // usage: node scripts/applyStateEngine.cjs <in.L5X> [--out <out.L5X>] [--check]
@@ -43,7 +45,7 @@ const DEC_ARRAY = '<ArrayMember Name="StateDuration" DataType="DINT" Dimensions=
   + Array.from({ length: 128 }, (_, i) => `<Element Index="[${i}]" Value="0"/>`).join('\n')
   + '\n</ArrayMember>';
 
-const report = { aoi: 'absent', udt: 'absent', statusTags: 0, statusTagsCurrent: 0, engineTags: 0, engineTagsCurrent: 0, upgrade: on51 ? '5.1' : '' };
+const report = { aoi: 'absent', udt: 'absent', statusTags: 0, statusTagsCurrent: 0, engineTags: 0, engineTagsCurrent: 0, upgrade: on51 ? '5.2' : '' };
 
 // 1. AOI definition
 if (AOI_RE.test(xml)) {
@@ -80,6 +82,16 @@ report.templateAois = [];
     xml = xml.replace(re, () => noTarget(std));
     report.templateAois.push(name + ` replaced (${curDate} -> ${stdDate})`);
   }
+}
+
+// 1c. MovingAverage 1.1 (Jason, 2026-12-14: 1.0 read 0.0747 with Input 1.0): the AOI replaced from
+//     plc-reference/standard/aoi/MovingAverage.L5X and every instance tag widened for its two new locals - applyMovingAverage.cjs
+{
+  const { upgrade: upgradeMovingAverage } = require('./applyMovingAverage.cjs');
+  let r;
+  try { r = upgradeMovingAverage(xml); } catch (e) { console.error(e.message); process.exit(1); }
+  xml = r.xml;
+  report.movingAverage = r.report;
 }
 
 // 2. UDT
@@ -146,8 +158,9 @@ if (on51) {
   });
 }
 
-const behind = report.programs51 > 0 || /replaced/.test(report.aoi) || report.udt === 'replaced' || report.statusTags || report.engineTags || report.templateAois.some(s => /replaced/.test(s)) || !on51;
-console.log(`${path.basename(inFile)}: AOI ${report.aoi}; UDT ${report.udt}; Status tags widened ${report.statusTags} (current ${report.statusTagsCurrent}); engine tags widened ${report.engineTags} (current ${report.engineTagsCurrent}); template AOIs: ${report.templateAois.join(', ') || 'none'}; State_Engine ${report.upgrade}${report.programs51 ? '; ' + report.programs51 + ' program(s) given StateDurationHistory + the fifth argument' : ''}`);
+const ma = report.movingAverage;
+const behind = report.programs51 > 0 || /replaced/.test(report.aoi) || report.udt === 'replaced' || report.statusTags || report.engineTags || report.templateAois.some(s => /replaced/.test(s)) || !on51 || /replaced/.test(ma.aoi) || ma.tags > 0;
+console.log(`${path.basename(inFile)}: AOI ${report.aoi}; UDT ${report.udt}; Status tags widened ${report.statusTags} (current ${report.statusTagsCurrent}); engine tags widened ${report.engineTags} (current ${report.engineTagsCurrent}); template AOIs: ${report.templateAois.join(', ') || 'none'}; State_Engine ${report.upgrade}${report.programs51 ? '; ' + report.programs51 + ' program(s) given StateDurationHistory + the fifth argument' : ''}; MovingAverage AOI ${ma.aoi}, tags widened ${ma.tags} (current ${ma.tagsCurrent})`);
 if (checkOnly) process.exit(behind ? 1 : 0);
 if (behind) { fs.writeFileSync(outFile, xml); console.log('written ' + outFile); }
 else console.log('already current, nothing written');

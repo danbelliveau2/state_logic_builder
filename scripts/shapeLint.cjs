@@ -198,6 +198,20 @@ function learnAoiShapes(xml) {
   }
 }
 for (const f of CORPUS.flatMap((p) => walk(p))) learnAoiShapes(readText(f));
+// Carrier-owned AOIs (plc-reference/standard/aoi/, applied to every delivery by applyStateEngine.cjs) take their shape from
+// the definition: one packed word (EnableIn / EnableOut and every BOOL) + each non-BOOL Input / Output parameter + each
+// non-BOOL local; InOut parameters are references and not in the image. The examples carry older revisions (MovingAverage
+// 1.0 with 8 values; 1.1 has 10 - 2026-12-14), so the standard replaces what they taught for these types only.
+{
+  const dir = path.join(__dirname, '..', 'plc-reference', 'standard', 'aoi');
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => /\.L5X$/i.test(n) && !/_v\d/.test(n)) : []) {
+    for (const m of readText(path.join(dir, f)).matchAll(/<AddOnInstructionDefinition[^>]*\sName="([^"]+)"[^>]*>([\s\S]*?)<\/AddOnInstructionDefinition>/g)) {
+      const members = [...m[2].matchAll(/<(Parameter|LocalTag)\s+Name="[^"]+"[^>]*>/g)].filter((t) => !/DataType="BOOL"/.test(t[0]) && !/Usage="InOut"/.test(t[0]));
+      AOI_NAMES.add(m[1]);
+      AOI_L5K_ARITY.set(m[1], new Set([1 + members.length]));
+    }
+  }
+}
 // the job's own AOI definitions name types the corpus may not carry
 for (const f of process.argv.slice(2).filter((a) => !a.startsWith('--'))) {
   const defs = path.join(path.dirname(f), '..', 'controller', 'AddOnInstructionDefinitions.xml');
