@@ -29,6 +29,17 @@ function stdAoi() {
   return m[0].replace(' Use="Target"', '');
 }
 
+/** The standard's description, revision note, parameters, locals and routines under the FILE's own open tag (its CreatedBy,
+ *  SoftwareRevision and attribute wrapping stay as Studio wrote them) with the standard's Revision and EditedDate; the
+ *  export-only <Dependencies> block is dropped (Studio drops it on save; it only churned the diff - Jason, 2026-12-14). */
+function spliceAoi(cur, std) {
+  const OPEN = /<AddOnInstructionDefinition [^>]*>/;
+  const rev = (std.match(/ Revision="([^"]*)"/) || [])[1], date = (std.match(/EditedDate="([^"]*)"/) || [])[1];
+  const open = cur.match(OPEN)[0].replace(/ Revision="[^"]*"/, ' Revision="' + rev + '"').replace(/EditedDate="[^"]*"/, 'EditedDate="' + date + '"');
+  const EOL = /\r\n/.test(cur) ? '\r\n' : '\n';   // the file's line ending (Studio exports CRLF; the standard copies are LF)
+  return std.replace(OPEN, () => open).replace(/\r?\n<Dependencies>[\s\S]*?<\/Dependencies>/, '').replace(' Use="Target"', '').replace(/\r?\n/g, EOL);
+}
+
 /** true when the AOI (if present) carries the 1.1 locals and every instance tag has the 1.1 image */
 function isCurrent(xml) {
   const aoi = (xml.match(AOI_RE) || [])[0];
@@ -49,7 +60,7 @@ function upgrade(src) {
       const shape = (s) => (s.match(/<(?:Parameter|LocalTag) Name="[^"]+"[^>]*DataType="[^"]+"/g) || []).map((m) => m.replace(/\s(Required|Visible|ExternalAccess)="[^"]*"/g, '')).join('|');
       const old = /LocalTag Name="LastWindowSize"/.test(cur);
       if (old && shape(cur) !== shape(std)) fail('AOI parameters or local tags differ from the standard beyond the 1.1 shape');
-      x = x.replace(AOI_RE, () => std);
+      x = x.replace(AOI_RE, () => spliceAoi(cur, std));
       report.aoi = 'replaced (' + ((cur.match(/Revision="([^"]+)"/) || [])[1] || '?') + ' -> ' + ((std.match(/Revision="([^"]+)"/) || [])[1] || '?') + ')';
     }
   }
@@ -62,7 +73,7 @@ function upgrade(src) {
   return { xml: x, report };
 }
 
-module.exports = { upgrade, isCurrent };
+module.exports = { upgrade, isCurrent, spliceAoi };
 
 if (require.main === module) {
   const args = process.argv.slice(2);

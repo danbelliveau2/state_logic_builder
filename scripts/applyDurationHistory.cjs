@@ -27,20 +27,17 @@ const CALL_OLD = 'State_Engine_128Max(StateEngine,Control,Status,StateHistory);'
 const CALL_NEW = 'State_Engine_128Max(StateEngine,Control,Status,StateHistory,StateDurationHistory);';
 const REV_NOTE_50 = '-5.0 added integrated state history array (variable length) 1/14/23 D.G.';
 const REV_NOTE_51 = '-5.1 StateDuration[128] replaced by CurrentStateDuration and a variable-length StateDurationHistory (ms per visit, shifted with the state history) 11/13/26';
-const REV_NOTE_52 = '-5.2 StateDurationHistory[i] is the ms of StateHistoryArray[i]: index 0 runs live, the state just left is finished before the shift 12/14/26';
+const REV_NOTE_52 = '-5.2 StateDurationHistory[i] is the ms of StateHistoryArray[i]: the state just left is finished into index 0 before the shift 12/14/26';
 
-/** 5.1 -> 5.2 logic on the ST line list, in place (Jason, 2026-12-14: Duration[8] = History[9]). 5.1 wrote the finished ms of the
- *  state just left into index 0 AFTER the shift, while index 0 of the history is the state just entered, so Duration[k] belonged
- *  to History[k+1]. 5.2: index 0 runs live in the same-state branch; on a change the state just left is finished into index 0,
- *  both arrays shift together, index 0 becomes the new state with 0 ms. */
+/** 5.1 -> 5.2 logic on the ST line list, in place (Jason, 2026-12-14: Duration[8] = History[9]; "only the history should have been
+ *  corrected"). 5.1 wrote the finished ms of the state just left into index 0 AFTER the shift, while index 0 of the history is
+ *  the state just entered, so Duration[k] belonged to History[k+1]. 5.2 moves that one write before the shift and leaves index 0
+ *  at 0 for the state just entered (CurrentStateDuration carries the live value, as in 5.1). Nothing else in the AOI changes. */
 function toLogic52(lines) {
   const fail = (m) => { throw new Error('applyDurationHistory: ' + m); };
   const idx = (needle, from = 0) => { const i = lines.findIndex((l, k) => k >= from && l === needle); if (i < 0) fail('ST line not found: ' + needle); return i; };
   if (lines.includes('\tStateDurationHistory[0] := 0;')) fail('ST already on 5.2');
-  let i = idx('\tlocalStatus.CurrentStateDuration := StateDurationTimer.ACC;');
-  lines.splice(i + 1, 0, '\tStateDurationHistory[0] := StateDurationTimer.ACC;');
-  const shiftDur = idx('\t\t\tStateDurationHistory[i] := StateDurationHistory[i-1];');
-  i = idx('\tStateDurationHistory[0] := StateDurationTimer.ACC;', shiftDur);
+  let i = idx('\tStateDurationHistory[0] := StateDurationTimer.ACC;');
   lines[i] = '\tStateDurationHistory[0] := 0;';
   i = idx('\t//Shift state history array and store last state in index 0');
   lines.splice(i, 0, '\t//Finish the duration of the state just left; index 0 of both arrays is the state just entered', '\tStateDurationHistory[0] := StateDurationTimer.ACC;', '');

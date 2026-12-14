@@ -3,8 +3,9 @@
 /**
  * build1163_v032.cjs — 1163 v0.32: two AOI fixes (Jason, 2026-12-14: "MovingAverage is not calculating the correct value ...
  * In State_Engine_128Max, the state duration and state history arrays are off by 1. Duration[8]=History[9]"), on the 0.31 stamp:
- *   A. State_Engine_128Max 5.1 -> 5.2: StateDurationHistory[i] is the ms of StateHistory[i] - index 0 runs live with
- *      CurrentStateDuration, the state just left is finished into index 0 before the shift, both arrays shift together.
+ *   A. State_Engine_128Max 5.1 -> 5.2: StateDurationHistory[i] is the ms of StateHistory[i] - the one write of the finished ms
+ *      moves before the shift, index 0 is left at 0 for the state just entered; nothing else in the AOI changes (Jason: "only
+ *      the history should have been corrected"). The file keeps its own AOI header; no Dependencies block.
  *   B. MovingAverage 1.0 -> 1.1: the average is summed from the buffer every call; a WindowSize change restarts it. Two new
  *      locals (LastWindowSize, i): the twelve instance tags (both indexers' cycle averages, S04's two and the six InsertRobot
  *      force filters) take ",0,0" in their L5K image. No rung changes anywhere.
@@ -44,17 +45,19 @@ const st = (aoi) => [...aoi.matchAll(/<Line Number="\d+">\s*<!\[CDATA\[([\s\S]*?
   const a = aoiOf(x, 'State_Engine_128Max'), a0 = aoiOf(base, 'State_Engine_128Max');
   must(/Revision="5\.2"/.test(a) && /Revision="5\.1"/.test(a0), 'State_Engine_128Max 5.1 -> 5.2');
   const L = st(a), L0 = st(a0);
-  must(L.length === L0.length + 4, 'State_Engine ST: four lines added, got ' + (L.length - L0.length));
-  const same = L.indexOf('\tlocalStatus.CurrentStateDuration := StateDurationTimer.ACC;');
-  must(same > 0 && L[same + 1] === '\tStateDurationHistory[0] := StateDurationTimer.ACC;', 'same-state branch: index 0 live');
+  must(L.length === L0.length + 3, 'State_Engine ST: three lines added (comment, the moved write, a blank), got ' + (L.length - L0.length));
+  must(L.join('\n') === require('./applyDurationHistory.cjs').toLogic52([...L0]).join('\n'), 'State_Engine ST is the 5.1 text with only the alignment edit');
   const fin = L.indexOf('\t//Finish the duration of the state just left; index 0 of both arrays is the state just entered');
-  must(fin > same && L[fin + 1] === '\tStateDurationHistory[0] := StateDurationTimer.ACC;' && L[fin + 3] === '\t//Shift state history array and store last state in index 0', 'change branch: finished before the shift');
+  must(fin > 0 && L[fin + 1] === '\tStateDurationHistory[0] := StateDurationTimer.ACC;' && L[fin + 3] === '\t//Shift state history array and store last state in index 0', 'change branch: finished before the shift');
   const shift = L.indexOf('\t\t\tStateDurationHistory[i] := StateDurationHistory[i-1];');
   must(shift > fin && L[shift + 3] === '\tStateDurationHistory[0] := 0;' && L[shift + 4] === '\tlocalStatus.CurrentStateDuration := 0;', 'change branch: index 0 is the new state at 0 ms');
-  must(count(a, 'StateDurationHistory[0] := StateDurationTimer.ACC;') === 2 && count(a, 'StateDurationHistory[0] := 0;') === 1, 'index 0 writes');
-  const shape = (s) => (s.match(/<(?:Parameter|LocalTag) Name="[^"]+"[^>]*DataType="[^"]+"/g) || []).join('|');
-  must(shape(a) === shape(a0), 'State_Engine parameters and locals unchanged');
-  log.push('State_Engine_128Max 5.2: ' + L.length + ' ST lines (+4), parameters and locals unchanged, every instance tag byte-identical');
+  must(count(a, 'StateDurationHistory[0] := StateDurationTimer.ACC;') === 1 && count(a, 'StateDurationHistory[0] := 0;') === 1, 'index 0 writes');
+  // everything but the ST, the Revision / EditedDate attributes and the revision note is byte-identical to the 0.31 AOI
+  const OPEN = /<AddOnInstructionDefinition [^>]*>/;
+  const norm = (s) => s.replace(OPEN, (o) => o.replace(/ Revision="[^"]*"/, '').replace(/EditedDate="[^"]*"/, '')).replace(/<RevisionNote>[\s\S]*?<\/RevisionNote>/, '').replace(/<STContent>[\s\S]*?<\/STContent>/, '');
+  must(norm(a) === norm(a0), 'State_Engine AOI changed beyond the ST, Revision, EditedDate and revision note');
+  must(!/<Dependencies>/.test(a) && /Revision="5\.2"/.test(a.match(OPEN)[0]) && /SoftwareRevision="v38\.03"/.test(a.match(OPEN)[0]), 'State_Engine header: own header kept, no Dependencies');
+  log.push('State_Engine_128Max 5.2: ' + L.length + ' ST lines (+3: one write moved before the shift, index 0 left at 0), header / parameters / locals / every instance tag byte-identical');
 }
 { // B. MovingAverage 1.1
   const a = aoiOf(x, 'MovingAverage'), a0 = aoiOf(base, 'MovingAverage');
@@ -80,6 +83,8 @@ const PROGS = [];
   for (const n of [...base.matchAll(/<Module Name="([^"]+)"/g)].map((m) => m[1])) must(moduleXml(x, n) === moduleXml(base, n), 'module changed: ' + n);
   const strip = (s) => s.replace(/<Programs>[\s\S]*<\/Programs>/, '').replace(/<AddOnInstructionDefinition [^>]*Name="(State_Engine_128Max|MovingAverage)"[^>]*>[\s\S]*?<\/AddOnInstructionDefinition>/g, '').replace(/ExportDate="[^"]*"/, '');
   must(strip(x) === strip(base), 'nothing outside the two AOIs and the nine programs changed');
+  const loneLF = (s) => (s.match(/(^|[^\r])\n/g) || []).length;
+  must(loneLF(x) === loneLF(base), 'line endings: the spliced AOIs must use the file\'s CRLF (lone LF ' + loneLF(x) + ' vs ' + loneLF(base) + ')');
   log.push('untouched: every rung in every program, ' + (names.length - PROGS.length) + ' programs, every module, UDT and controller tag byte-identical to the 0.31 stamp');
 }
 const NOW = new Date();
@@ -108,7 +113,7 @@ if (DRY) { console.log('--dry: cover note sources untouched'); process.exit(0); 
   const headF = OUT + '/1163_CoverNote_head.html', ledF = OUT + '/cost_ledger.md';
   let h = fs.readFileSync(headF, 'utf8');
   if (!h.includes('<tr><td>' + VERSION + '</td>')) {
-    h = rep1(h, '</table>\n<h2>What I was given</h2>', '<tr><td>' + VERSION + '</td><td>' + SHORT + '</td><td>Two AOI fixes, no rung changed. <b>State_Engine_128Max 5.2</b>: <code>StateDurationHistory[i]</code> is the ms of <code>StateHistory[i]</code> &ndash; index 0 runs live with CurrentStateDuration, the state just left is finished into index 0 before the shift, both arrays shift together (5.1 wrote the finished ms after the shift, so Duration[k] belonged to History[k+1]). <b>MovingAverage 1.1</b>: the average is summed from the buffer on every call and a WindowSize change restarts it (1.0 kept a running sum and a count that never fell, so a lowered window left stale samples and a too-large divisor in it for good). Two new locals; the twelve instance tags (both indexers&rsquo; 25 / 100 cycle averages, S04&rsquo;s two and the six InsertRobot force filters) widened.</td><td>Jason, Dec 14: &ldquo;MovingAverage is not calculating the correct value &hellip; In State_Engine_128Max, the state duration and state history arrays are off by 1. Duration[8]=History[9].&rdquo;</td></tr>\n</table>\n<h2>What I was given</h2>', 'revision row');
+    h = rep1(h, '</table>\n<h2>What I was given</h2>', '<tr><td>' + VERSION + '</td><td>' + SHORT + '</td><td>Two AOI fixes, no rung changed. <b>State_Engine_128Max 5.2</b>: <code>StateDurationHistory[i]</code> is the ms of <code>StateHistory[i]</code> &ndash; the state just left is finished into index 0 before the shift, so both arrays shift together and index 0 is 0 until the new state is left (5.1 wrote the finished ms after the shift, so Duration[k] belonged to History[k+1]); nothing else in the AOI changed. <b>MovingAverage 1.1</b>: the average is summed from the buffer on every call and a WindowSize change restarts it (1.0 kept a running sum and a count that never fell, so a lowered window left stale samples and a too-large divisor in it for good). Two new locals; the twelve instance tags (both indexers&rsquo; 25 / 100 cycle averages, S04&rsquo;s two and the six InsertRobot force filters) widened.</td><td>Jason, Dec 14: &ldquo;MovingAverage is not calculating the correct value &hellip; In State_Engine_128Max, the state duration and state history arrays are off by 1. Duration[8]=History[9].&rdquo;</td></tr>\n</table>\n<h2>What I was given</h2>', 'revision row');
     fs.writeFileSync(headF, h);
   }
   const led = fs.readFileSync(ledF, 'utf8');

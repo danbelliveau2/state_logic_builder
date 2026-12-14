@@ -57,7 +57,7 @@ if (AOI_RE.test(xml)) {
   const logic = s => s.replace(/\s(EditedDate|SoftwareRevision|Use)="[^"]*"/g, '').replace(/<Dependencies>[\s\S]*?<\/Dependencies>/, '').replace(/\s+/g, ' ').replace(/\s+>/g, '>').replace(/> </g, '><').trim();
   if (curDate === stdDate) report.aoi = 'current';
   else if (logic(cur) === logic(stdAoi)) report.aoi = `current (same logic, Studio re-stamped ${curDate})`;
-  else { xml = xml.replace(AOI_RE, () => noTarget(stdAoi)); report.aoi = `replaced (${curDate} -> ${stdDate})`; }
+  else { xml = xml.replace(AOI_RE, () => require('./applyMovingAverage.cjs').spliceAoi(cur, stdAoi)); report.aoi = `replaced (${curDate} -> ${stdDate})`; }   // logic under the file's own header, no Dependencies block
 }
 
 // 1b. Standard AOIs whose source of truth is the dial template (Jason, 2026-11-03: "The LightControl AOI was also
