@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const D = 'X:/Electrical Dept/SDC Engineer/Deliveries/1163', B = D + '/build-inputs', O = B + '/out', H_ = D + '/_history';
-const ISO = new Date().toISOString().slice(0, 10), VERSION = '0.26.1';
+const ISO = new Date().toISOString().slice(0, 10), VERSION = '0.29';
 const NAME = '1163_L2S10_CoilRecovery';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -18,7 +18,7 @@ const table = (head, rows, widths) => '<table>' + (widths ? '<colgroup>' + width
   '<tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr>' + rows.map((r) => '<tr>' + r.map((x) => '<td>' + x + '</td>').join('') + '</tr>').join('\n') + '</table>';
 
 const html = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>1163 L2S10 / L2S14 Tube Coiler - Coil Recovery (v0.26.1)</title>
+<html><head><meta charset="utf-8"><title>1163 L2S10 / L2S14 Tube Coiler - Coil Recovery (v0.29)</title>
 <style>
 @page { size: 8.5in 11in; margin: 0.5in 0.55in; }
 body { font-family: Calibri, sans-serif; font-size: 9pt; color: #000; }
@@ -33,7 +33,7 @@ code { font-family: Consolas, monospace; font-size: 8pt; }
 p { margin: 0 0 5pt 0; }
 </style></head><body>
 <h1>1163 Haemonetics &ndash; L2S10 Blue Tube Coiler / L2S14 Clear Tube Coiler: coil recovery</h1>
-<p class="sub">v0.26.1, Dec 11 2026 &middot; programs L2_S10_BlueTubeCoiler and L2_S14_ClearTubeCoiler (same logic, own devices) &middot; base: Jason&rsquo;s Dec 11 program export of L2_S10 on the v0.25 project &middot; file 1163_Haemonetics.L5X</p>
+<p class="sub">v0.29, Dec 14 2026 &middot; programs L2_S10_BlueTubeCoiler and L2_S14_ClearTubeCoiler (same logic, own devices) &middot; base: Jason&rsquo;s Dec 11 program export of L2_S10 on the v0.25 project &middot; file 1163_Haemonetics.L5X</p>
 
 <h2>1. The rule</h2>
 <p>A tube held by the spike gripper is never released by initialization. Whatever stopped the station (fault, safety stop, manual, lockout, power cycle), the cycle picks up where the coil is and finishes it. State 100 runs only when nothing is held.</p>
@@ -94,7 +94,7 @@ ${table(['Routine', 'Rung', 'Was (export)', 'Now'], [
   ['R02', 'State 103 / 106 / 109', 'branches for 115 / 118, 109 rung with two destinations (109 / 121)', 'v0.25 texts, one destination; 109 with the Debug.0 bypass'],
   ['R02', 'State 121', 'from 106 with a spike gripper closed', 'situation C from state 2 (new rung after 112)'],
   ['R03', 'Work{Side}', 'dropped in 1 / 2 / 3 / 55 / 127', '+ ' + c('XIC(CoilStarted{Side})') + ': a held side keeps working'],
-  ['R03', 'CoilStarted{Side}', 'OTE sealed from 10, dropped at 46 / 103 / 127', c('OTL') + ' at 13 (spike gripper confirmed closed), ' + c('OTU') + ' at 43 or ' + c('SpikeGripper{Side}Opened') + ' (S04 HoldingPart form)'],
+  ['R03', 'CoilStarted{Side}', 'OTE sealed from 10, dropped at 46 / 103 / 127', c('OTL') + ' at 13 (spike gripper confirmed closed), ' + c('OTU') + ' on ' + c('SpikeGripper{Side}Opened') + ' alone (0.29; 0.26 had 43 in parallel)'],
   ['R03', 'Coil interrupted (ONS)', 'at 100 on CoilStarted', 'at 100 on ' + c('Station[StaNum].Attempt') + ' and not ' + c('Success') + ' (playbook 7b)'],
   ['R03', 'Spike gripper close', 'from 10 or 115', 'from 10, held while ' + c('CoilStarted{Side}') + ' and not 43'],
   ['R03', 'Spike open / coil grippers', '115 terms', 'v0.25 form'],
@@ -114,6 +114,7 @@ ${table(['Added', 'Removed'], [
   [c('Initialized') + ' (v0.25), ' + c('Debug') + ' DINT (.0 Test Station Mode Toggle, .1 Slow Mode Toggle; 0), ' + c('CamLockPosition') + ', ' + c('RotaryProfileOffset') + ', ' + c('ZProfileOffset') + ' REAL, ' + c('ZCamLength') + ' DINT 8, ' + c('XAxis_MAS_Fault') + ' MOTION_INSTRUCTION; Alarm / AlarmList [27]; Status comment .STATE[121] Heads Back Onto The Profile',
     c('InitializedA') + ', ' + c('InitializedB') + ', ' + c('TestStationMode') + ', ' + c('SlowMode') + ', ' + c('HMI_Toggle') + ' (unused), ' + c('RotaryLimLow') + ' (unused); ' + c('HRTEST') + ' references (no such tag); Status comments .STATE[115] / [118]'],
 ])}
+<p>0.29 (Jason, Dec 14): <code>CoilStarted{Side}</code> unlatches on <code>SpikeGripper{Side}Opened</code> alone; the state 43 branch is gone (one rung per side per coiler, nothing else moved). A held-part latch never unlatches on a state.</p>
 <p>0.26.1 (Jason&rsquo;s answers on 0.26): the fault stop at Decel[0] and the 121 move at AutoSpeed[0], five rung swaps per coiler, nothing else moved. Rung count 276 (export) &rarr; 280; tags 309 &rarr; 310. L2_S14_ClearTubeCoiler is the same program with its name, alarm prefix, station numbers (14 / 13 / 12), FailureType 141 and its own tag values (176 carried from v0.25); 48 other programs and every module byte-identical to v0.25.</p>
 
 <h2>5. Asks</h2>
