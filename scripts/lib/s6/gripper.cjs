@@ -75,7 +75,7 @@ function build({ S01, cfg }) {
   const R03 = [
     ...C.r03Head('XIC(SafetyOK)', [cfg.ab], false),
     ['Actuators Safe For Index: gripper Z up and the soft cap nest closed', 'XIC(SoftCapGripperZRetracted)XIC(SoftCapNestOpenerRetracted)OTE(q_ActuatorsSafe);'],
-    ['Holding a soft cap from the lift until the gripper opens (kept through every stop)', '[' + st(16) + ' OTL(HoldingCap) ,' + states([34, 106]) + ' OTU(HoldingCap) ];'],
+    ['Holding a soft cap from the lift until the gripper opens (kept through every stop)', '[' + st(16) + ' OTL(HoldingCap) ,XIC(SoftCapGripperOpened) OTU(HoldingCap) ];'],
     ['Handshake to the robot: cap lifted, gripper closed, nest open', st(19) + 'XIC(SoftCapGripperZRetracted)XIC(SoftCapGripperClosed)XIC(SoftCapNestOpenerExtended)OTE(p_SoftCapPresented);'],
     ['Soft Cap Gripper Z Control: down onto the cap and down to place, up with the cap and after placing', outputRung('q_ExtendSoftCapGripperZ', states([7, 25]), 'XIO(Status.State[16]) XIO(Status.State[34]) XIO(Status.State[100])', 0, 1)],
     ['', outputRung('q_RetractSoftCapGripperZ', states([16, 34, 100]), 'XIO(Status.State[7]) XIO(Status.State[25])', 1, 0)],
