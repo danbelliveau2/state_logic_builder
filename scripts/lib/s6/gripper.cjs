@@ -79,7 +79,7 @@ function build({ S01, cfg }) {
     ['Handshake to the robot: cap lifted, gripper closed, nest open', st(19) + 'XIC(SoftCapGripperZRetracted)XIC(SoftCapGripperClosed)XIC(SoftCapNestOpenerExtended)OTE(p_SoftCapPresented);'],
     ['Soft Cap Gripper Z Control: down onto the cap and down to place, up with the cap and after placing', outputRung('q_ExtendSoftCapGripperZ', states([7, 25]), 'XIO(Status.State[16]) XIO(Status.State[34]) XIO(Status.State[100])', 0, 1)],
     ['', outputRung('q_RetractSoftCapGripperZ', states([16, 34, 100]), 'XIO(Status.State[7]) XIO(Status.State[25])', 1, 0)],
-    ['Soft Cap Gripper Control: closed while it holds a cap, re-commanded from the held memory after a stop', outputRung('q_CloseSoftCapGripper', '[' + st(10) + ' ,XIC(HoldingCap) XIO(Status.State[106]) ]', 'XIO(Status.State[31]) XIO(Status.State[106])', 2, 3)],
+    ['Soft Cap Gripper Control: closed while it holds a cap, re-commanded from the held memory after a stop', outputRung('q_CloseSoftCapGripper', st(10), 'XIO(Status.State[31]) XIO(Status.State[106])', 2, 3)],
     ['', outputRung('q_OpenSoftCapGripper', states([31, 106]), 'XIO(Status.State[10])', 3, 2)],
     ['Soft Cap Nest Opener Control: open while the cap is out of the nest', outputRung('q_ExtendSoftCapNestOpener', states([13, 19, 22, 25]), 'XIO(Status.State[28]) XIO(Status.State[103])', 4, 5)],
     ['', outputRung('q_RetractSoftCapNestOpener', states([28, 103]), 'XIO(Status.State[13])', 5, 4)],
