@@ -286,7 +286,7 @@ function coilerProgram() {
     ['', '[XIC(' + OP + 'SingleStepA) ,XIC(' + OP + 'SingleStepB) ]ONS(ONS.12)OTU(' + OP + 'SingleCycleA)OTU(' + OP + 'SingleCycleB);'],
     ['', '[XIC(' + OP + 'SingleCycleA) ,XIC(' + OP + 'SingleCycleB) ]ONS(ONS.13)OTU(' + OP + 'SingleStepA)OTU(' + OP + 'SingleStepB);'],
     ['', '[XIC(AutoIdle) ,XIC(HMI_LocalManualOverride) ][XIC(' + OP + 'SingleCycleA) XIC(' + OP + 'SingleTriggerA) ,XIC(' + OP + 'SingleCycleB) XIC(' + OP + 'SingleTriggerB) ]ONS(ONS.14)OTL(SingleCycle);'],
-    ['', 'XIC(SingleCycle)[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(' + OP + 'SingleCycleA) XIO(' + OP + 'SingleCycleB) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);'],
+    ['', '[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(' + OP + 'SingleCycleA) XIO(' + OP + 'SingleCycleB) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);'],
     ['', '[XIO(SS) ,[XIC(AutoIdle) ,XIC(HMI_LocalManualOverride) ] XIC(' + IDX + 'p_OnStation) [[XIC(LocalSSONS) ,XIC(' + OP + 'SingleTriggerA) ,XIC(' + OP + 'SingleTriggerB) ] ONS(ONS.1) ,XIC(SingleCycle) ] ]OTE(SS_OK);'],
     ['', 'XIC(SS)XIC(' + OP + 'SingleClearTrackingA)TON(SingleResetDelayUpstream,?,?)XIC(SingleResetDelayUpstream.DN)COP(ZeroPartAssyStat,' + NEST('Upstream') + '.PartStatus,1);'],
     ['', 'XIC(SS)XIC(' + OP + 'SingleClearTrackingB)TON(SingleResetDelayDownstream,?,?)XIC(SingleResetDelayDownstream.DN)COP(ZeroPartAssyStat,' + NEST('Downstream') + '.PartStatus,1);'],

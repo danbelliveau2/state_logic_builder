@@ -46,7 +46,7 @@ function logicInputs({ sides, initialized, lockoutRungs, dryRunRungs, dial, nest
     r.push(['', H.legs(sides.map((b) => 'XIC(' + ss(b) + ')')) + 'ONS(ONS.12)' + sides.map((b) => 'OTU(' + sc(b) + ')').join('') + ';']);
     r.push(['', H.legs(sides.map((b) => 'XIC(' + sc(b) + ')')) + 'ONS(ONS.13)' + sides.map((b) => 'OTU(' + ss(b) + ')').join('') + ';']);
     r.push(['', '[XIC(AutoIdle) ,XIC(HMI_LocalManualOverride) ]' + H.legs(sides.map((b) => 'XIC(' + sc(b) + ') XIC(' + trig(b) + ')')) + 'ONS(ONS.14)OTL(SingleCycle);']);
-    r.push(['', 'XIC(SingleCycle)[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,' + sides.map((b) => 'XIO(' + sc(b) + ')').join(' ') + ' ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);']);
+    r.push(['', '[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,' + sides.map((b) => 'XIO(' + sc(b) + ')').join(' ') + ' ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);']);
     r.push(['', '[XIO(SS) ,[XIC(AutoIdle) ,XIC(HMI_LocalManualOverride) ] XIC(' + IDX + 'p_OnStation) [[XIC(LocalSSONS) ,' + sides.map((b) => 'XIC(' + trig(b) + ')').join(' ,') + ' ] ONS(ONS.1) ,XIC(SingleCycle) ] ]OTE(SS_OK);']);
     for (const s of nestSides) r.push(['', 'XIC(SS)XIC(' + OP + 'SingleClearTracking' + s.ab + ')TON(SingleResetDelay' + s.name + ',?,?)XIC(SingleResetDelay' + s.name + '.DN)COP(ZeroPartAssyStat,\\L2_Tracking.p_Data.Nest[NestNumCurrent' + s.name + '].PartStatus,1);']);
   } else {
