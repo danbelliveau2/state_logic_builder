@@ -36066,7 +36066,7 @@ Home Direction = 0 Is Positive, 1 Is Negative]]>
 </Rung>
 <Rung Number="23" Type="N">
 <Text>
-<![CDATA[XIC(SingleCycle)[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
+<![CDATA[[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
 </Text>
 </Rung>
 <Rung Number="24" Type="N">
@@ -38285,7 +38285,7 @@ Also, you do not always need to go into the state you left. Some cases require y
 </Rung>
 <Rung Number="23" Type="N">
 <Text>
-<![CDATA[XIC(SingleCycle)[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
+<![CDATA[[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
 </Text>
 </Rung>
 <Rung Number="24" Type="N">
@@ -42482,7 +42482,7 @@ Adjust timer preset based upon application]]>
 </Rung>
 <Rung Number="22" Type="N">
 <Text>
-<![CDATA[XIC(SingleCycle)[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
+<![CDATA[[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
 </Text>
 </Rung>
 <Rung Number="23" Type="N">
@@ -46629,7 +46629,7 @@ Home Direction = 0 Is Positive, 1 Is Negative]]>
 </Rung>
 <Rung Number="19" Type="N">
 <Text>
-<![CDATA[XIC(SingleCycle)[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
+<![CDATA[[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
 </Text>
 </Rung>
 <Rung Number="20" Type="N">
@@ -49492,7 +49492,7 @@ Also, you do not always need to go into the state you left. Some cases require y
 </Rung>
 <Rung Number="19" Type="N">
 <Text>
-<![CDATA[XIC(SingleCycle)[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
+<![CDATA[[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
 </Text>
 </Rung>
 <Rung Number="20" Type="N">
@@ -52249,7 +52249,7 @@ Also, you do not always need to go into the state you left. Some cases require y
 </Rung>
 <Rung Number="19" Type="N">
 <Text>
-<![CDATA[XIC(SingleCycle)[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
+<![CDATA[[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
 </Text>
 </Rung>
 <Rung Number="20" Type="N">
@@ -55307,7 +55307,7 @@ Home Direction = 0 Is Positive, 1 Is Negative]]>
 </Rung>
 <Rung Number="18" Type="N">
 <Text>
-<![CDATA[XIC(SingleCycle)[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.29) ]OTU(SingleCycle);]]>
+<![CDATA[[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.29) ]OTU(SingleCycle);]]>
 </Text>
 </Rung>
 <Rung Number="19" Type="N">
@@ -57712,7 +57712,7 @@ Also, you do not always need to go into the state you left. Some cases require y
 </Rung>
 <Rung Number="22" Type="N">
 <Text>
-<![CDATA[XIC(SingleCycle)[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
+<![CDATA[[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
 </Text>
 </Rung>
 <Rung Number="23" Type="N">
@@ -59908,7 +59908,7 @@ Also, you do not always need to go into the state you left. Some cases require y
 </Rung>
 <Rung Number="22" Type="N">
 <Text>
-<![CDATA[XIC(SingleCycle)[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
+<![CDATA[[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.15) ]OTU(SingleCycle);]]>
 </Text>
 </Rung>
 <Rung Number="23" Type="N">
