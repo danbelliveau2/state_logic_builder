@@ -5304,7 +5304,7 @@ Warnings]]>
 </Rung>
 <Rung Number="18" Type="N">
 <Text>
-<![CDATA[XIC(SingleCycle)[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.29) ]OTU(SingleCycle);]]>
+<![CDATA[[XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(\Tracking.p_Data.Station[StaNum].OpStatus.SingleCycle) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.29) ]OTU(SingleCycle);]]>
 </Text>
 </Rung>
 <Rung Number="19" Type="N">

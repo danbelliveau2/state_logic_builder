@@ -139,6 +139,7 @@ const FORBIDDEN = [
   // cam-position window would be wrong whether or not the template happened to declare the AOI.
   ...(!IS_CHASSIS ? [
     [/\bChassis_CamPos_Check\b/, 'chassis-aoi-on-dial', 'Chassis_CamPos_Check is a chassis AOI (Jason 2026-09-23); a dial station leaves state 4 on \\S00_Indexer*.p_OnStation and CycleStation, not a cam-position window'],
+    [/XIC\(SingleCycle\)\[XIO\(AutoIdle\)/, 'gated-single-cycle-unlatch', 'the SingleCycle unlatch rung is not gated by XIC(SingleCycle): gated, the State 4 one-shot fired the scan the latch was set and a single cycle ran as a single step (Jason 2026-12-16, 1163 0.34, template V5.3.4) - form: [XIO(AutoIdle) XIO(HMI_LocalManualOverride) ,XIO(SingleCycle{side}) ,XIC(q_AlarmActive) ,XIC(Status.State[4]) ONS(ONS.n) ]OTU(SingleCycle)'],
   ] : []),
   [/\bAIN1:[IOC]\b|\bAOUT1:[IOC]\b/, 'module-name-address', 'local modules are addressed Local:<slot>:I - the 5069-IY4 is Local:5:I.Ch0X.Data (Jason 2026-09-18); the 5069-OF8 is gone (feeders are digital on/off)'],
   [/\bSTUB\b|DECLARED EXTENSION|\[CTX\]|\[CALL\]|\[BOM\]|\[ELEC\]|question #|NAMES.CONTRACT|X_ServoPNP|X_FlexFeed|MidBaseLoad|ChassisStandard|S06_IV4Vision|\bJason\b|\bDan\b|\bMark\b|\bMarks\b|\bHailey\b|doctrine|2026-0\d-\d\d|\bv0\.\d\b|\bv1\.\d\b/i, 'provenance-narrative', 'comments and descriptions describe the machine, never the build history or its sources'],
