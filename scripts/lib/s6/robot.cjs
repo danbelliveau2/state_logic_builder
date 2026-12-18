@@ -71,7 +71,7 @@ function build({ S01, S05, S08, TRK, IDXB, cfg }) {
     H.copyTag(S05, 'SingleResetDelay', 'SingleResetDelay'), H.copyTag(S05, 'StationPerformance', 'StationPerformance'), H.copyTag(S01, 'ConsecFails', 'ConsecFails'),
     H.boolTag('q_ActuatorsSafe', { usage: 'Output', desc: 'Actuators Safe For Index' }), H.boolTag('q_StationComplete', { usage: 'Output' }), H.boolTag('q_Pause', { usage: 'Output' }),
     // handshakes
-    H.boolTag(held.tag + 'Presented'), H.boolTag('DispenseReady'), H.boolTag('DispenseComplete'), H.timerTag('DispenseDwellDelay', 700, 'Dwell In The Dispenser'), H.timerTag('DispenseLongDelay', 3000, 'Wait At Dispenser Too Long Delay'),
+    H.boolTag(held.tag + 'Presented'), H.boolTag('Dipped'), H.boolTag('DispenseReady'), H.boolTag('DispenseComplete'), H.timerTag('DispenseDwellDelay', 700, 'Dwell In The Dispenser'), H.timerTag('DispenseLongDelay', 3000, 'Wait At Dispenser Too Long Delay'),
     H.boolTag('p_CycleStarted', { usage: 'Public', desc: 'Working This Nest' }), H.boolTag(held.clear, { usage: 'Public', desc: held.clearDesc }),
     H.boolTag('p_TubeInserted', { usage: 'Public', desc: held.insertedDesc }), H.boolTag('p_DispenseRequest', { usage: 'Public', desc: 'Tube In The Dispenser' }),
     H.boolTag('p_TubeOutOfDispenser', { usage: 'Public', desc: 'Tube Out Of Dispenser' }),
@@ -109,24 +109,22 @@ function build({ S01, S05, S08, TRK, IDXB, cfg }) {
   R01.push(...C.clearMomentary(), ['', 'XIO(Status.State[1])NE(HMI_Hold,0)MOVE(0,HMI_Hold);']);
 
   const idle = 'EQ(' + ECHO + ',0)XIC(' + DONE + ')';
-  // initialization with a tube in the gripper resumes the sequence (Jason, 1163 0.36): get glue when it left off before the solvent, insert from state 28 on
-  const resume = (cmp) => '[' + st(3) + ' XIC(Initialized) ,' + st(124) + ' ] XIC(TubeInRobotGripper) ' + cmp + '(RestartState,28) XIC(CycleRunning) XIO(Lockout)';
   const started = (cmd) => 'EQ(' + ECHO + ',' + cmd + ')XIO(' + DONE + ')';
   const R02 = [
     ['Start Of State Machine', 'NOP();'],
     ['State 2: Auto mode idle not ready', '[XIC(Status.State[0]) XIC(SafetyOK) ,XIC(Status.State[1]) XIO(ManualMode) ,[XIC(Status.State[3]) ,XIC(CycleStopped) ] XIO(Initialized) ,XIC(Status.State[99]) XIO(CycleRunning) ,XIC(Status.State[127]) XIO(q_AlarmActive) ]MOVE(2,Control.StateReg);'],
     ['State 3: Auto mode idle ready', '[[XIC(Status.State[2]) ,XIC(CycleStopped) ] XIC(Initialized) ,[' + states([4, 40, 124]) + ' ,' + st(43) + ' XIO(' + R + 'Running) ] XIO(CycleRunning) ]MOVE(3,Control.StateReg);'],
-    ['State 4: Start of sequence with the gripper empty, wait for the index and a part in the nest', '[[XIC(Status.State[3]) XIC(Initialized) ,XIC(Status.State[124]) ] XIO(TubeInRobotGripper) ,XIC(Status.State[40]) ]XIC(CycleRunning)XIO(Lockout)MOVE(4,Control.StateReg);'],
+    ['State 4: Start of sequence, wait for the index and a part in the nest; holding a tube it re-enters by the solvent', '[XIC(Status.State[3]) XIC(Initialized) ,XIC(Status.State[40]) ,XIC(Status.State[124]) ]XIC(CycleRunning)XIO(Lockout)MOVE(4,Control.StateReg);'],
     ['State 7: Nest on station with a part, trigger the pick program', st(4) + '[XIC(' + C.IDX + 'q_WaitStationsComplete) XIC(CycleStationA) ,XIC(SS) ]XIO(TubeInRobotGripper)' + idle + 'XIC(Permissive)XIC(SS_OK)MOVE(7,Control.StateReg)XIO(SingleDisableTracking)OTL(' + trk('Attempt') + ');'],
     ['State 10: Pick program running, wait for the robot at the tube', st(7) + started(2) + 'XIC(SS_OK)MOVE(10,Control.StateReg);'],
     ['State 13: Robot gripper closed on the tube, open the tube nest', st(10) + 'XIC(AtPick)XIC(TubeInRobotGripper)XIC(SS_OK)MOVE(13,Control.StateReg);'],
     ['State 16: Nest open, tell the robot to proceed and wait for the pick to finish', st(13) + 'XIC(TubeNestOpenerExtended)XIC(SS_OK)MOVE(16,Control.StateReg);'],
-    ['State 17: Pick finished, or initialized holding a tube with no solvent, wait for the dispenser ready', '[' + st(16) + ' ' + idle + ' ,' + resume('LT') + ' ]XIC(SS_OK)MOVE(17,Control.StateReg);'],
+    ['State 17: Pick finished, or holding a tube with no solvent, wait for the dispenser ready', '[' + st(16) + ' ' + idle + ' ,' + st(4) + ' XIC(TubeInRobotGripper) XIO(Dipped) ]XIC(SS_OK)MOVE(17,Control.StateReg);'],
     ['State 19: Trigger Get Glue Program', st(17) + 'XIC(DispenseReady)XIC(SS_OK)MOVE(19,Control.StateReg);'],
     ['State 22: Get glue program running, wait for the robot at the dispenser', st(19) + started(4) + 'XIC(SS_OK)MOVE(22,Control.StateReg);'],
     ['State 25: Tube in the bushing, dispense', st(22) + 'XIC(AtDispenser)XIC(SS_OK)MOVE(25,Control.StateReg);'],
     ['State 28: Solvent applied, tell the robot to proceed and wait for the get glue to finish', st(25) + '[XIC(DispenseComplete) XIC(DispenseDwellDelay.DN) ,XIC(DispenseLongDelay.DN) ]XIC(SS_OK)MOVE(28,Control.StateReg);'],
-    ['State 31: ' + held.wait + ', or initialized holding a solvented tube', '[' + st(28) + ' ' + idle + ' ,' + resume('GE') + ' ]XIC(SS_OK)MOVE(31,Control.StateReg);'],
+    ['State 31: ' + held.wait + ', or holding a solvented tube', '[' + st(28) + ' ' + idle + ' ,' + st(4) + ' XIC(TubeInRobotGripper) XIC(Dipped) ]XIC(SS_OK)MOVE(31,Control.StateReg);'],
     ['State 34: ' + held.sentence + ' presented, trigger the insert program', st(31) + 'XIC(' + held.tag + 'Presented)XIC(SS_OK)MOVE(34,Control.StateReg);'],
     ['State 37: Insert program running, watch the force', st(34) + started(3) + 'XIC(SS_OK)MOVE(37,Control.StateReg);'],
     ['State 40: Cycle Complete, the insertion is judged', st(37) + idle + 'MOVE(40,Control.StateReg);'],
@@ -151,6 +149,7 @@ function build({ S01, S05, S08, TRK, IDXB, cfg }) {
     ['Set Part Tracking If Station Is Locked Out', 'XIC(' + C.IDX + 'q_WaitStationsComplete)XIC(Status.State[99])XIC(' + NEST + '.PartStatus.PartLoaded)OTL(' + trk('Lockout') + ');'],
     ['Station Complete', 'XIC(' + C.IDX + 'q_WaitStationsComplete)[XIC(CycleStationB) [XIC(' + trk('Success') + ') ,XIC(' + trk('Failure') + ') ,XIC(' + trk('Lockout') + ') ] ,XIO(CycleStationB) ]OTE(q_StationComplete);'],
     ['Dispense dwell', st(25) + '[TON(DispenseDwellDelay,?,?) ,TON(DispenseLongDelay,?,?) ];'],
+    ['Dipped: the solvent is applied (kept through every stop)', '[' + st(28) + ' OTL(Dipped) ,' + st(4) + ' OTU(Dipped) ];'], // the L2_S03_SolventGripper form: a held tube re-enters the sequence from state 4 (Jason, 1163 0.36.1)
     ['Force watch while inserting: engaged, over force, insert depth reached', states([34, 37]) + 'GE(' + F + ',HMI_EngageForce)[OTL(Engaged) ,ONS(ONS.9) MOVE(' + F + ',EngagedForce) ];'],
     ['', states([34, 37]) + 'GT(' + F + ',HMI_ForceMax)[OTL(OverForce) ,ONS(ONS.10) MOVE(' + F + ',MaxForce) ];'],
     ['', states([34, 37]) + 'XIC(AtInsert)[OTL(InsertReached) ,ONS(ONS.11) MOVE(' + F + ',InsertReachedForce) ];'],
