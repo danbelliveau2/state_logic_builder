@@ -11,7 +11,7 @@ function build({ S01, cfg }) {
   const ROB = '\\' + cfg.robotProg + '.', AB = cfg.ab;
   const stateComments = { ...C.baseStates, 4: 'Wait For Dispense Request', 7: 'Start Dispense', 10: 'Wait For Tube Out', 13: 'Wait For Dispenser Ready', 16: 'Cycle Complete',
     100: 'Initialization Wait For Dispenser', 103: 'Initialization Reset Pulse', 106: 'Initialization Start Pulse', 109: 'Initialization Wait For Adapter' };
-  const alarms = ['Dispenser Alarm', 'Waiting For Dispenser Ready', 'Waiting For Tube Out Of Dispenser', 'Dispenser Adapter Mismatch'];
+  const alarms = ['Dispenser Alarm', 'Waiting For Dispenser Ready', 'Waiting For Tube Out Of Dispenser', 'Dispenser Adapter Mismatch', 'Waiting For Dispenser Start'];
   const tags = [
     ...C.engineTags(S01, cfg.prefix, stateComments, alarms, []), H.boolTag('SingleCycle'), H.boolTag('SingleDisableTracking'),
     H.boolTag('i_AdapterBit0', { usage: 'Input', desc: 'Adapter Echo Bit 0' }), H.boolTag('i_AdapterBit1', { usage: 'Input', desc: 'Adapter Echo Bit 1' }),
@@ -21,7 +21,7 @@ function build({ S01, cfg }) {
     H.boolTag('p_DispenseReady', { usage: 'Public', desc: 'Ready For A Dip' }), H.boolTag('p_DispenseComplete', { usage: 'Public', desc: 'Dip Done, Robot May Leave' }),
     H.dintTag('HMI_AdapterPosition', 1, { desc: 'Adapter Position 1-4' }), H.boolTag('AdapterAtPosition'), H.boolTag('DispenseRequest'), H.boolTag('TubeOut'), H.boolTag('DryRun'),
     H.timerTag('StartMinDelay', 500, 'Start Held Minimum'), H.timerTag('ResetPulseDelay', 100, 'Reset Pulse'), H.timerTag('StartPulseDelay', 100, 'Start Pulse'),
-    H.timerTag('ManualStartDelay', 500, 'Manual Start Pulse'), H.timerTag('ManualResetDelay', 200, 'Manual Reset Pulse'), H.timerTag('AdapterMismatchDelay', 10000, ''), H.timerTag('DispenserNotReadyDelay', 8000, ''), H.timerTag('AdapterMismatchDelay', 10000, ''), H.timerTag('DispenserNotReadyDelay', 8000, ''),
+    H.timerTag('ManualStartDelay', 500, 'Manual Start Pulse'), H.timerTag('ManualResetDelay', 200, 'Manual Reset Pulse'), H.timerTag('AdapterMismatchDelay', 20000, ''), H.timerTag('DispenserNotReadyDelay', 10000, ''),
     H.dintCommentTag('HMI_Momentary', [[0, 'Dispenser Start'], [1, 'Dispenser Reset']]),
   ];
   const R00 = [['Subroutine Calls', 'JSR(R01_Inputs,0);'], ['', 'JSR(R02_StateTransitions,0);'], ['', 'JSR(R03_StateLogic,0);'], ['', 'JSR(R20_Alarms,0);']];
@@ -38,15 +38,15 @@ function build({ S01, cfg }) {
   const R02 = [
     ...C.r02Head([13]),
     ['State 4: Start of sequence, wait for the robot to dip a tube', '[XIC(Status.State[3]) XIC(Initialized) ,XIC(Status.State[16]) ,XIC(Status.State[124]) ]XIC(CycleRunning)XIO(Lockout)MOVE(4,Control.StateReg);'],
-    ['State 7: Tube in the bushing, raise START and vibrate', st(4) + 'XIC(DispenseRequest)XIC(i_DispenserReady)XIC(SS_OK)MOVE(7,Control.StateReg);'],
-    ['State 10: Hold START until the tube is pulled out', st(7) + 'XIC(StartMinDelay.DN)XIC(SS_OK)MOVE(10,Control.StateReg);'],
-    ['State 13: Drop START, the wheel turns to refresh the adapter', st(10) + 'XIC(TubeOut)XIC(SS_OK)MOVE(13,Control.StateReg);'],
+    ['State 7: Tube in the bushing, raise START and vibrate', st(4) + 'XIC(DispenseRequest)XIC(i_DispenserReady)MOVE(7,Control.StateReg);'],
+    ['State 10: Hold START until the tube is pulled out', st(7) + 'XIC(StartMinDelay.DN)XIO(i_DispenserReady)MOVE(10,Control.StateReg);'],
+    ['State 13: Drop START, the wheel turns to refresh the adapter', st(10) + 'XIC(TubeOut)MOVE(13,Control.StateReg);'],
     ['State 16: Cycle Complete', st(13) + 'XIO(q_DispenserStart)XIC(i_DispenserReady)MOVE(16,Control.StateReg);'],
     ...C.r02Tail(),
-    ['State 100:Start of initialization sequence, wait for the dispenser', 'XIC(Status.State[2])XIO(Initialized)XIC(CycleRunning)XIC(SS_OK)MOVE(100,Control.StateReg);'],
-    ['State 103: Initialization RESET pulse to enter PLC mode', st(100) + 'XIC(i_DispenserAlarmOK)XIC(SS_OK)MOVE(103,Control.StateReg);'],
-    ['State 106: Initialization START pulse, wheel to the selected adapter', '[' + st(103) + ' XIC(ResetPulseDelay.DN) ,' + st(4) + ' XIO(i_DispenserReady) TON(DispenserNotReadyDelay,?,?) XIC(DispenserNotReadyDelay.DN) ]XIC(SS_OK)MOVE(106,Control.StateReg);'],
-    ['State 109: Initialization wait for the adapter in the working position', st(106) + 'XIC(StartPulseDelay.DN)XIC(SS_OK)MOVE(109,Control.StateReg);'],
+    ['State 100:Start of initialization sequence, wait for the dispenser', 'XIC(Status.State[2])XIO(Initialized)XIC(CycleRunning)MOVE(100,Control.StateReg);'],
+    ['State 103: Initialization RESET pulse to enter PLC mode', '[' + st(100) + ' ,' + st(4) + ' XIO(i_DispenserReady) TON(DispenserNotReadyDelay,?,?) XIC(DispenserNotReadyDelay.DN) ]XIC(i_DispenserAlarmOK)MOVE(103,Control.StateReg);'],
+    ['State 106: Initialization START pulse, wheel to the selected adapter', st(103) + 'XIC(ResetPulseDelay.DN)MOVE(106,Control.StateReg);'],
+    ['State 109: Initialization wait for the adapter in the working position', st(106) + 'XIC(StartPulseDelay.DN)MOVE(109,Control.StateReg);'],
     ['State 124: Initialization complete', st(109) + 'XIC(i_DispenserReady)XIC(AdapterAtPosition)MOVE(124,Control.StateReg);'],
     ...C.r02End(),
   ];
@@ -64,9 +64,10 @@ function build({ S01, cfg }) {
   const A = 'AlarmONS.';
   const R20 = [
     [alarms[0], sealedAlarm(0, 'XIC(SafetyOK)XIC(g_MachineBasic.PowerUpCP)XIO(i_DispenserAlarmOK)', A + 0)],
-    [alarms[1], waitAlarm(1, [13, 100, 109], 10000, 'XIO(i_DispenserReady) ', A + 1)],
+    [alarms[1], sealedAlarm(1, '[[' + st(13) + ' ,' + st(100) + ' ] MOVE(60000,Control.FaultTime) ,' + st(109) + ' MOVE(20000,Control.FaultTime) XIO(i_DispenserReady) ] XIC(Status.TimeoutFlt)', A + 1)],
     [alarms[2], waitAlarm(2, [10], 10000, '', A + 2)],
     [alarms[3], sealedAlarm(3, '[' + st(4) + ' XIO(AdapterAtPosition) TON(AdapterMismatchDelay,?,?) XIC(AdapterMismatchDelay.DN) ,' + st(109) + ' XIC(Status.TimeoutFlt) XIO(AdapterAtPosition) ]', A + 3)],
+    [alarms[4], waitAlarm(4, [7], 10000, 'XIC(i_DispenserReady) ', A + 4)],
     ...C.r20Tail(false),
   ];
   return { PROG, xml: H.programXml(PROG, tags, [{ name: 'R00_Main', rungs: R00 }, { name: 'R01_Inputs', rungs: R01 }, { name: 'R02_StateTransitions', rungs: R02 }, { name: 'R03_StateLogic', rungs: R03 }, { name: 'R20_Alarms', rungs: R20 }]) };
