@@ -3,7 +3,9 @@
 // tube its own tube feeder left in the staging and places it into the indexer nest. X, Z, gripper and nest opener are a leading and a trailing
 // cylinder on one valve; every switched cylinder has its own local bit per position and its own faults (Jason, 2026-12-18, v0.39: "separate
 // local tags for each x, z, and nest opener ... alarms for every independent cylinder"); a top retainer plate holds the tube in the staging
-// until the gripper has it.
+// until the gripper has it. Permissives (Jason, 2026-12-18, v0.40): X moves only with both Z cylinders retracted; the top retainer extends only
+// with both Z retracted or both X extended (it retracts at state 16 with Z at the pick, so the retract direction carries no permissive - ask 140);
+// state 7 (waiting for the tube) falls back to Auto Idle Ready with 4 / 40 / 124 when CycleRunning drops.
 // Form: template S01_PartLoad (two-switch axes, gripper by delay, Attempt at the first nest motion, PartLoaded + Success at the release) with the
 // machine's own forms laid over it: held-part latch cleared on the gripper opened alone and the 3 / 124 -> 4 resume (L2_S03_SolventGripper,
 // Jason 2026-12-18), nest opener closed-switch / opened-by-delay (L2_S06_SoftCapGripper), the dial station-trigger block, per-side Lockout.
@@ -101,7 +103,7 @@ function build({ S01, S05, TRK, cfg }) {
   const unjudged = 'XIC(' + trk('Attempt') + ') XIO(' + trk('Success') + ') XIO(' + trk('Failure') + ') XIO(' + trk('Lockout') + ')';
   const release = first ? '[OTL(' + NEST + '.PartStatus.PartLoaded) ,OTL(' + trk('Success') + ') ]' : 'OTL(' + trk('Success') + ')';
   const R02 = [
-    ...C.r02Head([40]),
+    ...C.r02Head([7, 40]), // 7 leaves for 3 with 4 / 40 / 124 when CycleRunning drops (Jason, 2026-12-18)
     ['State 4: Start of sequence, wait for the index; holding a tube it re-enters at the top retainer', '[XIC(Status.State[3]) XIC(Initialized) ,XIC(Status.State[40]) ,XIC(Status.State[124]) ]XIC(CycleRunning)XIO(Lockout)MOVE(4,Control.StateReg);'],
     ['State 7: Nest on station, wait for the feeder\'s tube', st(4) + 'XIO(HoldingTube)[' + WAIT + ' XIC(CycleStationA) ,XIC(SS) ]XIC(SS_OK)MOVE(7,Control.StateReg);'],
     ['State 10: A tube ready in the staging and not yet taken, extend Z onto it', st(7) + '[XIC(TubeReady) XIO(p_TubeTaken) ,XIC(DryRun) ]XIC(SS_OK)MOVE(10,Control.StateReg);'],
@@ -126,6 +128,8 @@ function build({ S01, S05, TRK, cfg }) {
   ];
 
   const perf = 'XIC(g_MachineBasic.AlwaysOn)StationPerformance(StationPerformance,' + trk('Attempt') + ',' + trk('Success') + ',g_PresetStationPerformLow,g_PresetStationPerformHigh,\\L2_Tracking.p_Data.Station[StaNum].PerformData.Attempts' + cfg.ab + ',\\L2_Tracking.p_Data.Station[StaNum].PerformData.Successes' + cfg.ab + ',\\L2_Tracking.p_Data.Station[StaNum].PerformData.Failures' + cfg.ab + ',\\L2_Tracking.p_Data.Station[StaNum].PerformData.Efficiency' + cfg.ab + ',\\L2_Tracking.p_Data.Station[StaNum].PerformData.HMIColorStatus' + cfg.ab + ');';
+  const zRetP = two('ZAxis', 'Retracted', ' ') + ' '; // X permissive: both Z cylinders retracted
+  const retainerP = '[' + two('ZAxis', 'Retracted', ' ') + ' ,' + two('XAxis', 'Extended', ' ') + ' ] '; // retainer extend permissive: both Z retracted or both X extended
   const R03 = [
     ...C.r03Head('XIC(SafetyOK)', [cfg.ab], true),
     ['Actuators Safe For Index: Z retracted and the nest closed', zRet + nestRet + 'OTE(q_ActuatorsSafe);'],
@@ -136,15 +140,15 @@ function build({ S01, S05, TRK, cfg }) {
       ? ['Set Part Tracking If Station Is Locked Out', WAIT + 'XIC(Status.State[99])OTL(' + trk('Lockout') + ');']
       : ['Set Part Tracking If Station Is Locked Out', WAIT + 'XIC(Status.State[99])XIC(' + NEST + '.PartStatus.PartLoaded)OTL(' + trk('Lockout') + ');'],
     ['Station Complete', WAIT + '[XIC(CycleStationB) [XIC(' + trk('Success') + ') ,XIC(' + trk('Failure') + ') ,XIC(' + trk('Lockout') + ') ] ,XIO(CycleStationB) ]OTE(q_StationComplete);'],
-    ['X Axis Control: to the nest with the tube, back after the release', outputRung('q_ExtendXAxis', st(22), 'XIO(Status.State[37]) XIO(Status.State[103])', 0, 1)],
-    ['', outputRung('q_RetractXAxis', states([37, 103]), 'XIO(Status.State[22])', 1, 0)],
+    ['X Axis Control: to the nest with the tube, back after the release; moves only with both Z cylinders retracted', outputRung('q_ExtendXAxis', st(22), 'XIO(Status.State[37]) XIO(Status.State[103])', 0, 1, zRetP)],
+    ['', outputRung('q_RetractXAxis', states([37, 103]), 'XIO(Status.State[22])', 1, 0, zRetP)],
     ['Z Axis Control: down onto the tube and down into the nest, up with the tube and after the release', outputRung('q_ExtendZAxis', states([10, 25]), 'XIO(Status.State[19]) XIO(Status.State[34]) XIO(Status.State[100])', 2, 3)],
     ['', outputRung('q_RetractZAxis', states([19, 34, 100]), 'XIO(Status.State[10]) XIO(Status.State[25])', 3, 2)],
     ['Gripper Control: closed from the pick to the release, re-commanded from the held memory after a stop', outputRung('q_CloseGripper', '[' + st(13) + ' ,XIC(HoldingTube) XIO(Status.State[106]) ]', 'XIO(Status.State[31]) XIO(Status.State[106])', 4, 5)],
     ['', outputRung('q_OpenGripper', states([31, 106]), 'XIO(Status.State[13])', 5, 4)],
     ['Nest Opener Control: open while the tube goes into the nest', outputRung('q_ExtendNestOpener', st(22), 'XIO(Status.State[28]) XIO(Status.State[109])', 6, 7)],
     ['', outputRung('q_RetractNestOpener', states([28, 109]), 'XIO(Status.State[22])', 7, 6)],
-    ['Top Retainer Control: retracted once the gripper has the tube, extended as X carries it away', outputRung('q_ExtendTopRetainer', states([22, 112]), 'XIO(Status.State[16])', 8, 9)],
+    ['Top Retainer Control: retracted once the gripper has the tube, extended as X carries it away; extends only with both Z retracted or both X extended', outputRung('q_ExtendTopRetainer', states([22, 112]), 'XIO(Status.State[16])', 8, 9, retainerP)],
     ['', outputRung('q_RetractTopRetainer', st(16), 'XIO(Status.State[22]) XIO(Status.State[112])', 9, 8)],
     ['Station Performance', perf],
   ];
