@@ -3,9 +3,10 @@
 // tube its own tube feeder left in the staging and places it into the indexer nest. X, Z, gripper and nest opener are a leading and a trailing
 // cylinder on one valve; every switched cylinder has its own local bit per position and its own faults (Jason, 2026-12-18, v0.39: "separate
 // local tags for each x, z, and nest opener ... alarms for every independent cylinder"); a top retainer plate holds the tube in the staging
-// until the gripper has it. Permissives (Jason, 2026-12-18, v0.40 / 0.40.1): X moves only with both Z cylinders retracted; the top retainer
-// has no permissive ("there are no required permissives for the top retainer"); state 7 (waiting for the tube) falls back to Auto Idle Ready
-// with 4 / 40 / 124 when CycleRunning drops.
+// until the gripper has it. Interlocks (Jason, 2026-12-18, v0.40 - 0.40.2): X moves only with both Z cylinders retracted, in the feeder selector
+// form (the interlock gates the Ok bits that set the coil, the coil seals on them - H.okOutputs); the top retainer has no interlock ("there are
+// no required permissives for the top retainer"); state 7 (waiting for the tube) falls back to Auto Idle Ready with 4 / 40 / 124 when
+// CycleRunning drops.
 // Form: template S01_PartLoad (two-switch axes, gripper by delay, Attempt at the first nest motion, PartLoaded + Success at the release) with the
 // machine's own forms laid over it: held-part latch cleared on the gripper opened alone and the 3 / 124 -> 4 resume (L2_S03_SolventGripper,
 // Jason 2026-12-18), nest opener closed-switch / opened-by-delay (L2_S06_SoftCapGripper), the dial station-trigger block, per-side Lockout.
@@ -35,7 +36,7 @@ function build({ S01, S05, TRK, cfg }) {
   const alarms = ['Waiting For Tube Ready',
     ...perCyl((c) => 'Waiting For ' + c + ' X Axis To Extend'), ...perCyl((c) => 'Waiting For ' + c + ' X Axis To Retract'), ...perCyl((c) => c + ' X Axis Sensors/Outputs Misconfigured'),
     ...perCyl((c) => 'Waiting For ' + c + ' Z Axis To Extend'), ...perCyl((c) => 'Waiting For ' + c + ' Z Axis To Retract'), ...perCyl((c) => c + ' Z Axis Sensors/Outputs Misconfigured'),
-    ...perCyl((c) => 'Waiting For ' + c + ' Nest Opener To Close'), 'Waiting For Top Retainer To Retract'];
+    ...perCyl((c) => 'Waiting For ' + c + ' Nest Opener To Close'), 'Waiting For Top Retainer To Retract', 'Waiting For Top Retainer To Extend'];
 
   const tags = [
     ...C.engineTags(S01, cfg.prefix, stateComments, alarms, []), H.boolTag('SingleCycle'), H.boolTag('SingleDisableTracking'),
@@ -57,14 +58,14 @@ function build({ S01, S05, TRK, cfg }) {
     H.copyTag(S05, 'SingleResetDelay', 'SingleResetDelay'), H.copyTag(S05, 'StationPerformance', 'StationPerformance'),
     ...(first ? [] : [H.dintTag('StaNumPre', 0), H.dintTag('NestNumIncoming', 0)]),
     // the head
-    H.boolTag('HoldingTube'), H.boolTag('TubeReady'),
+    H.boolTag('HoldingTube'), H.boolTag('TubeReady'), ...H.okTags('XAxis'),
     ...perCyl((c) => H.boolTag('XAxis' + c + 'Extended')), ...perCyl((c) => H.boolTag('XAxis' + c + 'Retracted')),
     ...perCyl((c) => H.boolTag('ZAxis' + c + 'Retracted')), ...perCyl((c) => H.boolTag('ZAxis' + c + 'AtPick')), ...perCyl((c) => H.boolTag('ZAxis' + c + 'AtPlace')), ...perCyl((c) => H.timerTag('ZAxis' + c + 'PlaceDelay', 500, c + ' Z Axis Place Delay')),
     ...perCyl((c) => H.boolTag('NestOpener' + c + 'Retracted')), ...perCyl((c) => H.boolTag('NestOpener' + c + 'Extended')), ...perCyl((c) => H.timerTag('NestOpener' + c + 'ExtendedDelay', 500, c + ' Nest Open Delay')),
     H.boolTag('TopRetainerRetracted'), H.boolTag('TopRetainerExtended'), H.timerTag('TopRetainerExtendedDelay', 500, 'Top Retainer Extend Delay'),
     H.boolTag('GripperClosed'), H.boolTag('GripperOpened'), H.timerTag('CloseGripperDelay', 300, 'Close Gripper Delay'), H.timerTag('OpenGripperDelay', 300, 'Open Gripper Delay'),
     ...['XAxis', 'ZAxis'].flatMap((d) => ['Extended', 'Retracted', 'Misconfigured'].flatMap((p) => perCyl((c) => H.alarmTimerTag('AlarmTimer' + d + c + p)))),
-    ...perCyl((c) => H.alarmTimerTag('AlarmTimerNestOpener' + c + 'Retracted')), H.alarmTimerTag('AlarmTimerTopRetainerRetracted'),
+    ...perCyl((c) => H.alarmTimerTag('AlarmTimerNestOpener' + c + 'Retracted')), H.alarmTimerTag('AlarmTimerTopRetainerRetracted'), H.alarmTimerTag('AlarmTimerTopRetainerExtended'),
     H.dintCommentTag('HMI_Momentary', [[0, 'Extend X Axis'], [1, 'Retract X Axis'], [2, 'Extend Z Axis'], [3, 'Retract Z Axis'], [4, 'Close Gripper'], [5, 'Open Gripper'],
       [6, 'Open Nest'], [7, 'Close Nest'], [8, 'Extend Top Retainer'], [9, 'Retract Top Retainer']]),
   ];
@@ -128,7 +129,6 @@ function build({ S01, S05, TRK, cfg }) {
   ];
 
   const perf = 'XIC(g_MachineBasic.AlwaysOn)StationPerformance(StationPerformance,' + trk('Attempt') + ',' + trk('Success') + ',g_PresetStationPerformLow,g_PresetStationPerformHigh,\\L2_Tracking.p_Data.Station[StaNum].PerformData.Attempts' + cfg.ab + ',\\L2_Tracking.p_Data.Station[StaNum].PerformData.Successes' + cfg.ab + ',\\L2_Tracking.p_Data.Station[StaNum].PerformData.Failures' + cfg.ab + ',\\L2_Tracking.p_Data.Station[StaNum].PerformData.Efficiency' + cfg.ab + ',\\L2_Tracking.p_Data.Station[StaNum].PerformData.HMIColorStatus' + cfg.ab + ');';
-  const zRetP = two('ZAxis', 'Retracted', ' ') + ' '; // X permissive: both Z cylinders retracted
   const R03 = [
     ...C.r03Head('XIC(SafetyOK)', [cfg.ab], true),
     ['Actuators Safe For Index: Z retracted and the nest closed', zRet + nestRet + 'OTE(q_ActuatorsSafe);'],
@@ -139,8 +139,7 @@ function build({ S01, S05, TRK, cfg }) {
       ? ['Set Part Tracking If Station Is Locked Out', WAIT + 'XIC(Status.State[99])OTL(' + trk('Lockout') + ');']
       : ['Set Part Tracking If Station Is Locked Out', WAIT + 'XIC(Status.State[99])XIC(' + NEST + '.PartStatus.PartLoaded)OTL(' + trk('Lockout') + ');'],
     ['Station Complete', WAIT + '[XIC(CycleStationB) [XIC(' + trk('Success') + ') ,XIC(' + trk('Failure') + ') ,XIC(' + trk('Lockout') + ') ] ,XIO(CycleStationB) ]OTE(q_StationComplete);'],
-    ['X Axis Control: to the nest with the tube, back after the release; moves only with both Z cylinders retracted', outputRung('q_ExtendXAxis', st(22), 'XIO(Status.State[37]) XIO(Status.State[103])', 0, 1, zRetP)],
-    ['', outputRung('q_RetractXAxis', states([37, 103]), 'XIO(Status.State[22])', 1, 0, zRetP)],
+    ...H.okOutputs('X Axis Control, only with both Z cylinders retracted: to the nest with the tube, back after the release', 'XAxis', zRet, st(22), states([37, 103]), 0, 1),
     ['Z Axis Control: down onto the tube and down into the nest, up with the tube and after the release', outputRung('q_ExtendZAxis', states([10, 25]), 'XIO(Status.State[19]) XIO(Status.State[34]) XIO(Status.State[100])', 2, 3)],
     ['', outputRung('q_RetractZAxis', states([19, 34, 100]), 'XIO(Status.State[10]) XIO(Status.State[25])', 3, 2)],
     ['Gripper Control: closed from the pick to the release, re-commanded from the held memory after a stop', outputRung('q_CloseGripper', '[' + st(13) + ' ,XIC(HoldingTube) XIO(Status.State[106]) ]', 'XIO(Status.State[31]) XIO(Status.State[106])', 4, 5)],
@@ -164,6 +163,7 @@ function build({ S01, S05, TRK, cfg }) {
     ...CYL.map((c, i) => [alarms[11 + i], misconfiguredAlarm(11 + i, 'Lockout', 'q_RetractZAxis', 'q_ExtendZAxis', 'i_' + c + 'ZAxisExtended', 'i_' + c + 'ZAxisRetracted', 'AlarmTimerZAxis' + c + 'Misconfigured', A + (11 + i))]),
     ...CYL.map((c, i) => [alarms[13 + i], deviceAlarm(13 + i, 'Lockout', 'q_RetractNestOpener', 'NestOpener' + c + 'Retracted', 'AlarmTimerNestOpener' + c + 'Retracted', A + (13 + i))]),
     [alarms[15], deviceAlarm(15, 'Lockout', 'q_RetractTopRetainer', 'TopRetainerRetracted', 'AlarmTimerTopRetainerRetracted', A + 15)],
+    [alarms[16], deviceAlarm(16, 'Lockout', 'q_ExtendTopRetainer', 'TopRetainerExtended', 'AlarmTimerTopRetainerExtended', A + 16)], // retracted switch still on past the extend delay (Jason, 2026-12-18)
     ...C.r20Tail(false),
   ];
   return { PROG, xml: H.programXml(PROG, tags, [{ name: 'R00_Main', rungs: R00 }, { name: 'R01_Inputs', rungs: R01 }, { name: 'R02_StateTransitions', rungs: R02 }, { name: 'R03_StateLogic', rungs: R03 }, { name: 'R20_Alarms', rungs: R20 }]) };
