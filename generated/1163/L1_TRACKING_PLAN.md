@@ -1,4 +1,20 @@
-# 1163 L1 indexer — tracking plan (agreed with Jason 2026-11-05, build next)
+# 1163 L1 indexer — tracking plan (agreed with Jason 2026-11-05; REVISED 2026-12-18, v0.35)
+
+## Revision 2026-12-18 (Jason) — built as v0.35, supersedes the layout below
+| Fact | Built |
+|---|---|
+| 10 nests, 5 stations, a station works ONE nest, two parts per nest | `L1Tracking_Data` Nest[11] / Station[6]; `L1Tracking_Station` = OpStatus, **NestNum**, PerformData (1160 form); `L1Tracking_Part_Assy_Stat.Station[6]`; A / B part members unchanged |
+| Stations on positions 1–5 (assumed consecutive, Ask 125) | `L1_Tracking.p_StationPosition`[6] = [0,1,2,3,4,5]; unload = station 5 (`FailureNestNum` / `SuccessNestNum` from Station[5].NestNum); R05 one loop per station judging A then B of its nest |
+| Station names | `g_L1StationList` = L1S00 Indexer, L1S01 Macaroni Load, L1S02 Macaroni Insert, L1S03 Y Site Insert, L1S04 Vision Inspection, L1S05 Unload |
+| `L1_S00_IndexerNoSP` | R10 one NestNum per station (`NestAt(p) = (NewNestNum − 1 − (p − 1) + 10) MOD 10 + 1`); `StationCompleteTimes`[6], rungs 1–5 on AlwaysOff (ONS 7/8/9/12/13); `i_EmptyNestA/B`, NestsPerIndex 1 unchanged |
+| Hardware | `sd21_L1Indexer` 2198-H008-ERS2 (V5.3 template sd01_Indexer form); `a21_L1Indexer` VPL-A0752E-P (Jason re-selects in Studio, Ask 124), rotary transmission 50:1, 40 nests per 23 load revs, ConversionConstant 230000, unwind 10 nests = 2300000 |
+| HMI | `HMI_L1NestIndicatorA/B`[11]; cleanout chain ten nests |
+| Stations (NOT built, Jason 2026-12-18) | `L1_S01_MacaroniLoad`, `L1_S02_MacaroniInsert`, `L1_S03_YSiteInsert`, `L1_S04_VisionInspection` (camera 1 on `cam01_L1Inspections`), `L1_S05_Unload`: StaNum n / StaNumPre n−1, one `NestNumCurrent = Station[n].NestNum`, AttemptA / SuccessA and ...B on the same nest (1160 S05_PortLoad form); each replaces its AlwaysOff term in L1_S00 R01 / R03 and the L1_Tracking R01 unload triggers (per part) |
+
+Script: `scripts/build1163_v035.cjs` on the v0.34 stamp. Proposal: `generated/1163/L1_INDEXER_REV_PROPOSAL.md`.
+
+---
+# Original plan (2026-11-05) — 18 nests, 8 positions; superseded
 
 One machine. L1 builds a subassembly that loads onto L2. One Supervisor, Alarms, Production, HMI, cleanout.
 Reference for two parts per nest: 1160 (`X:\Electrical Dept\SDC Engineer\Deliveries\1160\1160_YSiteAssembly.L5X`, ChassisStandard_2UP family).
