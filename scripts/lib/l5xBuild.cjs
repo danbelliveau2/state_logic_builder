@@ -138,12 +138,15 @@ Object.assign(module.exports, { deviceAlarm, misconfiguredAlarm, alarmTimerTag }
 // Interlocked device output in the feeder-selector form (L2_S01_TubeFeedUpstream R03 Selector Control, Jason 2026-12-18 on 1163 0.40:
 // "Your method will clear the coils every time the interlock contacts turn off"): the interlock gates the Ok bits that SET the coil, and
 // the coil rung seals on them, so an interlock contact dropping mid-stroke never clears a coil. Never put an interlock in series with a
-// sealed coil. onExt / onRet are state fragments; momExt / momRet the HMI_Momentary bits. Returns [ok rung, extend rung, retract rung].
+// sealed coil. onExt / onRet are state fragments; momExt / momRet the HMI_Momentary bits. interlock: a fragment in front of the whole rung
+// (both directions, the feeder selector) or { ext, ret } fragments ending in a space, one per direction (the escapement blade: retract only).
+// Returns [ok rung, extend rung, retract rung].
 const okOutputs = (comment, dev, interlock, onExt, onRet, momExt, momRet) => {
   const ok = (k) => 'Ok' + k + dev;
   const coil = (out, okA, okB, okMa, okMb) => '[XIO(Status.State[1]) [XIC(' + okA + ') ,XIC(' + out + ') XIO(' + okB + ') ] ,XIC(Status.State[1]) [XIC(' + okMa + ') ,XIC(' + out + ') XIO(' + okMb + ') ] ]OTE(' + out + ');';
+  const all = typeof interlock === 'string' ? interlock : '', iE = (interlock && interlock.ext) || '', iR = (interlock && interlock.ret) || '';
   return [
-    [comment, interlock + '[XIC(Status.State[1]) [XIC(HMI_Momentary.' + momExt + ') OTE(' + ok('ManExtend') + ') ,XIC(HMI_Momentary.' + momRet + ') OTE(' + ok('ManRetract') + ') ] ,XIO(Status.State[1]) [' + onExt + ' OTE(' + ok('AutoExtend') + ') ,' + onRet + ' OTE(' + ok('AutoRetract') + ') ] ];'],
+    [comment, all + '[XIC(Status.State[1]) [' + iE + 'XIC(HMI_Momentary.' + momExt + ') OTE(' + ok('ManExtend') + ') ,' + iR + 'XIC(HMI_Momentary.' + momRet + ') OTE(' + ok('ManRetract') + ') ] ,XIO(Status.State[1]) [' + iE + onExt + ' OTE(' + ok('AutoExtend') + ') ,' + iR + onRet + ' OTE(' + ok('AutoRetract') + ') ] ];'],
     ['', coil('q_Extend' + dev, ok('AutoExtend'), ok('AutoRetract'), ok('ManExtend'), ok('ManRetract'))],
     ['', coil('q_Retract' + dev, ok('AutoRetract'), ok('AutoExtend'), ok('ManRetract'), ok('ManExtend'))],
   ];

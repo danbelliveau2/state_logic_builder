@@ -2,6 +2,8 @@
 // L2_S04_SpikeEscapement — feeder bowl, escapement blade, servo shuttle (5 positions), two rotaries with grippers, reject blow-off.
 // Escapement rules (Jason 2026-09-01 / 09-23): no tracking writes, no CycleStation, no q_StationComplete; reads Station[4].OpStatus.
 // Permissives (Jason 2026-11-06, v0.9.1 return): the shuttle and the rotary presenters need the PNP clear; grippers, blade and blow-off do not.
+// Blade interlock (Jason 2026-12-18, 1163 0.41): retract only with the shuttle at a load position, in the feeder selector form (H.okOutputs:
+// the interlock gates the Ok bits, the coils seal on them) - never in series with the sealed coil.
 // Restart by situation (v0.10, Jason 2026-11-06): PartLoaded / RejectPending latches survive every stop; initialization never opens a
 // gripper that holds a part and never moves a loaded shuttle to a load position; state 4 re-enters the state the facts call for.
 const H = require('../l5xBuild.cjs');
@@ -45,7 +47,7 @@ function build({ S01, S05, PREFIX, STA }) {
     H.boolTag('AnyHeld'), H.boolTag('GrippersMatchHeld'), H.boolTag('RotariesPresented'),
     H.alarmTimerTag('AlarmTimerEscapementExtended'), H.alarmTimerTag('AlarmTimerEscapementRetracted'),
     ...SIDES.flatMap((s) => [H.alarmTimerTag('AlarmTimerRotary' + s + 'Extended'), H.alarmTimerTag('AlarmTimerRotary' + s + 'Retracted'), H.alarmTimerTag('AlarmTimerRotary' + s + 'Misconfigured')]),
-    H.boolTag('EscapementExtended'), H.boolTag('EscapementRetracted'), H.timerTag('EscapementExtendedDelay', 300, 'Blade Extend Delay'), H.boolTag('ShuttleAtLoad'), H.boolTag('PnpClear'), H.boolTag('PartsPicked'),
+    H.boolTag('EscapementExtended'), H.boolTag('EscapementRetracted'), ...H.okTags('Escapement'), H.timerTag('EscapementExtendedDelay', 300, 'Blade Extend Delay'), H.boolTag('ShuttleAtLoad'), H.boolTag('PnpClear'), H.boolTag('PartsPicked'),
     H.copyTag(S01, 'TubeALoadedDebounce', 'SpikePresentDebounce', 'Spike Present Sensor'), H.copyTag(S01, 'TubeALoadedDebounce', 'CapPresentDebounce', 'Cap Present Sensor'), H.boolTag('SpikePresent'), H.boolTag('CapPresent'),
     H.timerTag('CapCheckDelay', 200, 'Cap Check Settle'), H.timerTag('BlowOffDelay', 500, 'Reject Blow-Off Time'), H.boolTag('FeederBowlManLatch'), H.copyTag(S01, 'ConsecFails', 'ConsecFails'),
     H.dintCommentTag('HMI_Momentary', [[0, 'Present Rotary Upstream'], [1, 'Return Rotary Upstream'], [2, 'Present Rotary Downstream'], [3, 'Return Rotary Downstream'], [4, 'Close Rotary Gripper Upstream'], [5, 'Open Rotary Gripper Upstream'],
@@ -144,8 +146,7 @@ function build({ S01, S05, PREFIX, STA }) {
     ['Feeder bowl runs while the cycle runs', 'XIC(Status.State[1])XIC(HMI_Momentary.9)OTL(FeederBowlManLatch);'],
     ['', 'XIC(FeederBowlManLatch)[XIC(HMI_Momentary.10) ,XIO(Status.State[1]) ]OTU(FeederBowlManLatch);'],
     ['', '[XIO(Status.State[1]) XIC(CycleRunning) XIO(Lockout) XIO(Status.State[127]) ,XIC(Status.State[1]) XIC(FeederBowlManLatch) ]XIC(SafetyOK)OTE(q_FeederBowlEnable);'],
-    ['Blade Control: retracted only with the shuttle at a load position', outputRung('q_RetractEscapement', states([10, 28]), 'XIO(Status.State[19]) XIO(Status.State[37]) XIO(Status.State[100])', 12, 11, 'XIC(ShuttleAtLoad) ')],
-    ['', outputRung('q_ExtendEscapement', states([19, 37, 100]), 'XIO(Status.State[10]) XIO(Status.State[28])', 11, 12)],
+    ...(([ok, ext, ret]) => [ok, ret, ext])(H.okOutputs('Blade Control, retracted only with the shuttle at a load position', 'Escapement', { ret: 'XIC(ShuttleAtLoad) ' }, states([19, 37, 100]), states([10, 28]), 11, 12)),
     ['Reject Blow-Off Control: single solenoid, timed', '[XIO(Status.State[1]) ' + states([70, 79]) + ' ,XIC(Status.State[1]) [XIC(HMI_Momentary.8) ,XIC(q_RejectBlowOff) XIO(BlowOffDelay.DN) ] ]OTE(q_RejectBlowOff);'],
   ];
   SIDES.forEach((s, i) => {

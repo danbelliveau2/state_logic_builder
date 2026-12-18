@@ -36,7 +36,8 @@ function build({ S01, S05, TRK, cfg }) {
   const alarms = ['Waiting For Tube Ready',
     ...perCyl((c) => 'Waiting For ' + c + ' X Axis To Extend'), ...perCyl((c) => 'Waiting For ' + c + ' X Axis To Retract'), ...perCyl((c) => c + ' X Axis Sensors/Outputs Misconfigured'),
     ...perCyl((c) => 'Waiting For ' + c + ' Z Axis To Extend'), ...perCyl((c) => 'Waiting For ' + c + ' Z Axis To Retract'), ...perCyl((c) => c + ' Z Axis Sensors/Outputs Misconfigured'),
-    ...perCyl((c) => 'Waiting For ' + c + ' Nest Opener To Close'), 'Waiting For Top Retainer To Retract', 'Waiting For Top Retainer To Extend'];
+    ...perCyl((c) => 'Waiting For ' + c + ' Nest Opener To Close'), 'Waiting For Top Retainer To Retract', 'Waiting For Top Retainer To Extend',
+    ...perCyl((c) => 'Waiting For ' + c + ' Nest Opener To Open')];
 
   const tags = [
     ...C.engineTags(S01, cfg.prefix, stateComments, alarms, []), H.boolTag('SingleCycle'), H.boolTag('SingleDisableTracking'),
@@ -66,6 +67,7 @@ function build({ S01, S05, TRK, cfg }) {
     H.boolTag('GripperClosed'), H.boolTag('GripperOpened'), H.timerTag('CloseGripperDelay', 300, 'Close Gripper Delay'), H.timerTag('OpenGripperDelay', 300, 'Open Gripper Delay'),
     ...['XAxis', 'ZAxis'].flatMap((d) => ['Extended', 'Retracted', 'Misconfigured'].flatMap((p) => perCyl((c) => H.alarmTimerTag('AlarmTimer' + d + c + p)))),
     ...perCyl((c) => H.alarmTimerTag('AlarmTimerNestOpener' + c + 'Retracted')), H.alarmTimerTag('AlarmTimerTopRetainerRetracted'), H.alarmTimerTag('AlarmTimerTopRetainerExtended'),
+    ...perCyl((c) => H.alarmTimerTag('AlarmTimerNestOpener' + c + 'Extended')),
     H.dintCommentTag('HMI_Momentary', [[0, 'Extend X Axis'], [1, 'Retract X Axis'], [2, 'Extend Z Axis'], [3, 'Retract Z Axis'], [4, 'Close Gripper'], [5, 'Open Gripper'],
       [6, 'Open Nest'], [7, 'Close Nest'], [8, 'Extend Top Retainer'], [9, 'Retract Top Retainer']]),
   ];
@@ -164,6 +166,7 @@ function build({ S01, S05, TRK, cfg }) {
     ...CYL.map((c, i) => [alarms[13 + i], deviceAlarm(13 + i, 'Lockout', 'q_RetractNestOpener', 'NestOpener' + c + 'Retracted', 'AlarmTimerNestOpener' + c + 'Retracted', A + (13 + i))]),
     [alarms[15], deviceAlarm(15, 'Lockout', 'q_RetractTopRetainer', 'TopRetainerRetracted', 'AlarmTimerTopRetainerRetracted', A + 15)],
     [alarms[16], deviceAlarm(16, 'Lockout', 'q_ExtendTopRetainer', 'TopRetainerExtended', 'AlarmTimerTopRetainerExtended', A + 16)], // retracted switch still on past the extend delay (Jason, 2026-12-18)
+    ...CYL.map((c, i) => [alarms[17 + i], deviceAlarm(17 + i, 'Lockout', 'q_ExtendNestOpener', 'NestOpener' + c + 'Extended', 'AlarmTimerNestOpener' + c + 'Extended', A + (17 + i))]), // 0.41
     ...C.r20Tail(false),
   ];
   return { PROG, xml: H.programXml(PROG, tags, [{ name: 'R00_Main', rungs: R00 }, { name: 'R01_Inputs', rungs: R01 }, { name: 'R02_StateTransitions', rungs: R02 }, { name: 'R03_StateLogic', rungs: R03 }, { name: 'R20_Alarms', rungs: R20 }]) };
