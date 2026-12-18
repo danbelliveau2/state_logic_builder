@@ -4,7 +4,7 @@
 | Fact | Built |
 |---|---|
 | 10 nests, 5 stations, a station works ONE nest, two parts per nest | `L1Tracking_Data` Nest[11] / Station[6]; `L1Tracking_Station` = OpStatus, **NestNum**, PerformData (1160 form); `L1Tracking_Part_Assy_Stat.Station[6]`; A / B part members unchanged |
-| Stations on positions 1–5 (assumed consecutive, Ask 125) | `L1_Tracking.p_StationPosition`[6] = [0,1,2,3,4,5]; unload = station 5 (`FailureNestNum` / `SuccessNestNum` from Station[5].NestNum); R05 one loop per station judging A then B of its nest |
+| Stations on positions 1–5 (confirmed by Jason 2026-12-18, Ask 125 closed) | `L1_Tracking.p_StationPosition`[6] = [0,1,2,3,4,5]; unload = station 5 (`FailureNestNum` / `SuccessNestNum` from Station[5].NestNum); R05 one loop per station judging A then B of its nest |
 | Station names | `g_L1StationList` = L1S00 Indexer, L1S01 Macaroni Load, L1S02 Macaroni Insert, L1S03 Y Site Insert, L1S04 Vision Inspection, L1S05 Unload |
 | `L1_S00_IndexerNoSP` | R10 one NestNum per station (`NestAt(p) = (NewNestNum − 1 − (p − 1) + 10) MOD 10 + 1`); `StationCompleteTimes`[6], rungs 1–5 on AlwaysOff (ONS 7/8/9/12/13); `i_EmptyNestA/B`, NestsPerIndex 1 unchanged |
 | Hardware | `sd21_L1Indexer` 2198-H008-ERS2 (V5.3 template sd01_Indexer form); `a21_L1Indexer` VPL-A0752E-P (Jason re-selects in Studio, Ask 124), rotary transmission 50:1, 40 nests per 23 load revs, ConversionConstant 230000, unwind 10 nests = 2300000 |

@@ -73,7 +73,7 @@ Each station build still replaces its AlwaysOff term in L1_S00 R01 (complete / a
 ## Asks
 | # | Question | Default if silent |
 |---|---|---|
-| 1 | Answered 2026-12-18 (names, order, unload = 5). Still assumed: the five stations sit on five consecutive nest positions (1–5), nests 6–10 in transit | positions 1–5 |
+| 1 | Answered 2026-12-18 (names, order, unload = 5); positions 1–5 consecutive confirmed by Jason the same day (ask 125 closed) | — |
 | 2 | Answered 2026-12-18: rotary transmission 50:1, 40 nests per 23 load revs | — |
 | 3 | Motor re-select: VPL-A0752E-P in Studio, drive power 200–240 VAC (VPL-A); keep the recomputed speed / accel limits or restore the H040 values | recomputed |
 | 4 | IP tab device 60 and the heat-load tab counted an H040 at .110; reserved axes a22–a27 keep their numbers | update the tabs, keep the axes |
