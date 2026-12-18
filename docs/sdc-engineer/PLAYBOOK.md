@@ -75,6 +75,7 @@ It reads the code, so it also finds things: state 67 of 1131 S07 had no success 
 ## 7c. Servo hardware rulings (Jason, 2026-10-23)
 - A motor change in an L5X needs the motor data, not just the catalog number: write the Motion Database name (a VPL stops at -P) and let Jason re-select the motor in Studio so its ratings load; say so in the Asks. VPL-A motors take the 200-240 VAC selection in the drive power configuration.
 - Kinetix 5300 (2198-C1004-ERS) AC Input Phasing is byte 2 of ConfigData DINT[35]: 33554432 = Three Phase (template default), 33619968 = Single Phase. A single-phase 240 V drive (L2S01 feed drives, 1163) gets 33619968 in the build; the templates only ship three phase (Jason, 2026-10-30).
+- Kinetix 5500 (2198-H) ConfigData word [35] is the AC input voltage (230 / 460): the job's, never the template's. A drive catalog change (H040 -> H008) edits the module header, ConfigData words [3] [4] and the CatNum only (Jason, 1163 v0.35.1, 2026-12-18). A motor named in the L5X has no data until the CE re-selects it in Studio; take the returned axis as the lineage.
 - 1756 modules in the local chassis are addressed by slot in parameter connections: `Local:<slot>:I.<member>` / `Local:<slot>:O.<member>` (HSC1 in slot 6 = `Local:6:I.PresentValue[0]`), never `<name>:I` - that form is for Ethernet adapters (Jason, 1163 0.4.5 returned, 2026-10-30). Motion states exit on the instruction done bit (MAM.PC, MAJ.IP), not the axis status bits.
 
 ## 7d. State engine (Jason, 2026-10-26)

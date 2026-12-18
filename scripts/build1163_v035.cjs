@@ -8,6 +8,8 @@
  *   one p_StationPosition table [0,1,2,3,4,5], R05 one loop per station judging the two parts of its nest, R10 one line per station,
  *   StationCompleteTimes[6] with five placeholder rungs, HMI nest indicators [11], cleanout chain of ten nests, g_L1StationList[6].
  *   Base: the v0.34 stamp. L2, Supervisor, Alarms, Safety and every other program byte-identical.
+ *   v0.35.1 (Jason's return, same day): ConfigData word [35] is the AC input voltage and stays the job's 230 (the first cut copied the
+ *   template's 460); the motor data loads only when the CE re-selects the motor in Studio - the script writes the name, Jason's export carries the data.
  *   node scripts/build1163_v035.cjs [--dry]
  *   then: node scripts/returnIntake.cjs --job 1163 --returned generated/1163/out/1163_v0.35.L5X --version 0.35 --base 0.34
  */
@@ -275,10 +277,11 @@ const udtBlock = (n) => (new RegExp('<DataType Name="' + n + '"[\\s\\S]*?</DataT
   const m = moduleXml(x, DRIVE);
   let m2 = rep1(m, 'CatalogNumber="2198-H040-ERS2" Vendor="1" ProductType="45" ProductCode="5"', 'CatalogNumber="2198-H008-ERS2" Vendor="1" ProductType="45" ProductCode="2"', 'module header');
   m2 = rep1(m2, '[380,3,257,5,430572647,', '[380,3,257,2,430572775,', 'ConfigData words 3-4');
-  m2 = rep1(m2, ',0,0,1,0,0,230,-65536,', ',0,0,1,0,0,460,-65536,', 'ConfigData word 35');
+  // word [35] is the AC input voltage (230 on this job, 460 on the template's drive) - the job's, never the template's (Jason, v0.35.1 return)
+  must(/,0,0,1,0,0,230,-65536,/.test(m2), 'ConfigData word 35 = 230 V');
   m2 = rep1(m2, '<CatNum>2198-H040-ERS2</CatNum>', '<CatNum>2198-H008-ERS2</CatNum>', 'module CatNum');
   const tpl = moduleXml(fs.readFileSync(TEMPLATE, 'utf8'), 'sd01_Indexer');
-  const sub = (s, name, ip) => norm(s.split(name).join('MOD').replace(ip, 'IP').replace(/DataExchangeId="[^"]*"/, 'DEX'));
+  const sub = (s, name, ip) => norm(s.split(name).join('MOD').replace(ip, 'IP').replace(/DataExchangeId="[^"]*"/, 'DEX').replace(/,0,0,1,0,0,(230|460),-65536,/, ',0,0,1,0,0,V,-65536,'));
   must(sub(m2, DRIVE, '10.68.167.110') === sub(tpl, 'sd01_Indexer', '10.1.60.20'), 'sd21 is not the template H008 form');
   x = rep1(x, m, m2, 'sd21 module');
   // axis: motor name, scaling, unwind

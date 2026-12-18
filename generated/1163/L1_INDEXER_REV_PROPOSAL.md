@@ -18,14 +18,14 @@ Programs: `L1_Tracking`, `L1_S00_IndexerNoSP`, drive `sd21_L1Indexer` / axis `a2
 | Attribute | v0.34 | Proposed | Source |
 |---|---|---|---|
 | Module CatalogNumber / ProductCode | 2198-H040-ERS2 / 5 | 2198-H008-ERS2 / 2 | V5.3 template `sd01_Indexer` |
-| ConfigData words [3] [4] [35] | 5, 430572647, 230 | 2, 430572775, 460 | same; the other 93 words are equal already |
+| ConfigData words [3] [4] | 5, 430572647 | 2, 430572775 | same; word [35] = AC input voltage stays the job's 230 (v0.35.1: the template's 460 was copied and Jason set it back) |
 | IP, safety network, SafetyScript, connections | 10.68.167.110, L2 form | unchanged | |
 | MotorCatalogNumber | VPL-A1003F-P | VPL-A0752E-P | 7c: name only, Studio loads the data |
 | TransmissionRatio In : Out | 50 : 1 | 50 : 1 | |
 | PositionScaling Num / Den (nests per load rev) | 4 / 1 | 40 / 23 | |
 | ConversionConstant (counts per nest) | 100000 (400000 × 1 / 4) | 230000 (400000 × 23 / 40) | Control Scaling: Studio derives it on import |
 | PositionUnwindNumerator / PositionUnwind | 18 / 1800000 | 10 / 2300000 | |
-| Motor ratings, inertia, speed and accel limits | VPL-A1003F values | Studio recomputes on re-select | Ask |
+| Motor ratings, inertia, speed and accel limits | VPL-A1003F values | loaded by Jason's re-select in Studio (v0.35.1: 3.46 A, 4800 rpm, 1.61 N-m, H008 peak 6.25 A, limits recomputed) | returned file |
 
 ## UDTs (`L1Tracking_*` only)
 | UDT | v0.34 | Proposed |
@@ -75,7 +75,7 @@ Each station build still replaces its AlwaysOff term in L1_S00 R01 (complete / a
 |---|---|---|
 | 1 | Answered 2026-12-18 (names, order, unload = 5); positions 1–5 consecutive confirmed by Jason the same day (ask 125 closed) | — |
 | 2 | Answered 2026-12-18: rotary transmission 50:1, 40 nests per 23 load revs | — |
-| 3 | Motor re-select: VPL-A0752E-P in Studio, drive power 200–240 VAC (VPL-A); keep the recomputed speed / accel limits or restore the H040 values | recomputed |
+| 3 | Answered by the v0.35.1 return: motor re-selected in Studio, recomputed limits kept, word 35 = 230 V | — |
 | 4 | IP tab device 60 and the heat-load tab counted an H040 at .110; reserved axes a22–a27 keep their numbers | update the tabs, keep the axes |
 
 ## Build
