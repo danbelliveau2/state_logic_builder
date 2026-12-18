@@ -1,7 +1,9 @@
 'use strict';
 // L2_S0n_TubePNP{Upstream|Downstream} — one pneumatic head per nest side at the two tube load stations (1163 v0.37, 2026-12-18): picks the cut
 // tube its own tube feeder left in the staging and places it into the indexer nest. X, Z, gripper and nest opener are a leading and a trailing
-// cylinder on one valve (both cylinders' switches read); a top retainer plate holds the tube in the staging until the gripper has it.
+// cylinder on one valve; every switched cylinder has its own local bit per position and its own faults (Jason, 2026-12-18, v0.39: "separate
+// local tags for each x, z, and nest opener ... alarms for every independent cylinder"); a top retainer plate holds the tube in the staging
+// until the gripper has it.
 // Form: template S01_PartLoad (two-switch axes, gripper by delay, Attempt at the first nest motion, PartLoaded + Success at the release) with the
 // machine's own forms laid over it: held-part latch cleared on the gripper opened alone and the 3 / 124 -> 4 resume (L2_S03_SolventGripper,
 // Jason 2026-12-18), nest opener closed-switch / opened-by-delay (L2_S06_SoftCapGripper), the dial station-trigger block, per-side Lockout.
@@ -9,12 +11,14 @@
 // for the place delay. Every tube presented is good (the feeder pushes its reject out): Success at the release, no failure path here.
 const H = require('../l5xBuild.cjs');
 const C = require('../s4/common.cjs');
-const { st, states, outputRung, warnAlarm, sealedAlarm, deviceAlarm } = H;
+const { st, states, outputRung, warnAlarm, sealedAlarm, deviceAlarm, misconfiguredAlarm } = H;
 
 const NEST = '\\L2_Tracking.p_Data.Nest[NestNumCurrent]';
 const trk = (bit) => NEST + '.PartStatus.Station[StaNum].' + bit;
 const WAIT = 'XIC(' + C.IDX + 'q_WaitStationsComplete)';
 const progName = (sta, side) => 'L2_S' + String(sta).padStart(2, '0') + '_TubePNP' + side;
+const CYL = ['Leading', 'Trailing'];
+const two = (dev, pos, sp = '') => CYL.map((c) => 'XIC(' + dev + c + pos + ')').join(sp); // both cylinders' bits of one position
 
 // cfg: { sta, staPre (null at the first station), side 'Upstream' | 'Downstream', ab 'A' | 'B', feeder (program name), prefix }
 function build({ S01, S05, TRK, cfg }) {
@@ -25,8 +29,11 @@ function build({ S01, S05, TRK, cfg }) {
     4: 'Wait For Index', 7: 'Wait For Tube Ready', 10: 'Extend Z Axis To The Tube', 13: 'Close Gripper', 16: 'Retract Top Retainer', 19: 'Retract Z Axis', 22: 'Extend X Axis, Top Retainer And Nest Opener',
     25: 'Extend Z Axis To The Nest', 28: 'Retract Nest Opener', 31: 'Open Gripper', 34: 'Retract Z Axis', 37: 'Retract X Axis', 40: 'Cycle Complete',
     100: 'Initialization Retract Z Axis', 103: 'Initialization Retract X Axis', 106: 'Initialization Open Gripper', 109: 'Initialization Retract Nest Opener', 112: 'Initialization Extend Top Retainer' };
-  const alarms = ['Waiting For Tube Ready', 'Waiting For X Axis To Extend', 'Waiting For X Axis To Retract', 'X Axis Sensors/Outputs Misconfigured', 'Waiting For Z Axis To Extend', 'Waiting For Z Axis To Retract',
-    'Z Axis Sensors/Outputs Misconfigured', 'Waiting For Nest Opener To Close', 'Waiting For Top Retainer To Retract'];
+  const perCyl = (f) => CYL.map(f);
+  const alarms = ['Waiting For Tube Ready',
+    ...perCyl((c) => 'Waiting For ' + c + ' X Axis To Extend'), ...perCyl((c) => 'Waiting For ' + c + ' X Axis To Retract'), ...perCyl((c) => c + ' X Axis Sensors/Outputs Misconfigured'),
+    ...perCyl((c) => 'Waiting For ' + c + ' Z Axis To Extend'), ...perCyl((c) => 'Waiting For ' + c + ' Z Axis To Retract'), ...perCyl((c) => c + ' Z Axis Sensors/Outputs Misconfigured'),
+    ...perCyl((c) => 'Waiting For ' + c + ' Nest Opener To Close'), 'Waiting For Top Retainer To Retract'];
 
   const tags = [
     ...C.engineTags(S01, cfg.prefix, stateComments, alarms, []), H.boolTag('SingleCycle'), H.boolTag('SingleDisableTracking'),
@@ -49,13 +56,13 @@ function build({ S01, S05, TRK, cfg }) {
     ...(first ? [] : [H.dintTag('StaNumPre', 0), H.dintTag('NestNumIncoming', 0)]),
     // the head
     H.boolTag('HoldingTube'), H.boolTag('TubeReady'),
-    H.boolTag('XAxisExtended'), H.boolTag('XAxisRetracted'), H.boolTag('ZAxisRetracted'), H.boolTag('ZAxisAtPick'), H.boolTag('ZAxisAtPlace'), H.timerTag('ZAxisPlaceDelay', 500, 'Z Axis Place Delay'),
-    H.boolTag('NestOpenerRetracted'), H.boolTag('NestOpenerExtended'), H.timerTag('NestOpenerExtendedDelay', 500, 'Nest Open Delay'),
+    ...perCyl((c) => H.boolTag('XAxis' + c + 'Extended')), ...perCyl((c) => H.boolTag('XAxis' + c + 'Retracted')),
+    ...perCyl((c) => H.boolTag('ZAxis' + c + 'Retracted')), ...perCyl((c) => H.boolTag('ZAxis' + c + 'AtPick')), ...perCyl((c) => H.boolTag('ZAxis' + c + 'AtPlace')), ...perCyl((c) => H.timerTag('ZAxis' + c + 'PlaceDelay', 500, c + ' Z Axis Place Delay')),
+    ...perCyl((c) => H.boolTag('NestOpener' + c + 'Retracted')), ...perCyl((c) => H.boolTag('NestOpener' + c + 'Extended')), ...perCyl((c) => H.timerTag('NestOpener' + c + 'ExtendedDelay', 500, c + ' Nest Open Delay')),
     H.boolTag('TopRetainerRetracted'), H.boolTag('TopRetainerExtended'), H.timerTag('TopRetainerExtendedDelay', 500, 'Top Retainer Extend Delay'),
     H.boolTag('GripperClosed'), H.boolTag('GripperOpened'), H.timerTag('CloseGripperDelay', 300, 'Close Gripper Delay'), H.timerTag('OpenGripperDelay', 300, 'Open Gripper Delay'),
-    H.alarmTimerTag('AlarmTimerXAxisExtended'), H.alarmTimerTag('AlarmTimerXAxisRetracted'), H.alarmTimerTag('AlarmTimerXAxisMisconfigured'),
-    H.alarmTimerTag('AlarmTimerZAxisExtended'), H.alarmTimerTag('AlarmTimerZAxisRetracted'), H.alarmTimerTag('AlarmTimerZAxisMisconfigured'),
-    H.alarmTimerTag('AlarmTimerNestOpenerRetracted'), H.alarmTimerTag('AlarmTimerTopRetainerRetracted'),
+    ...['XAxis', 'ZAxis'].flatMap((d) => ['Extended', 'Retracted', 'Misconfigured'].flatMap((p) => perCyl((c) => H.alarmTimerTag('AlarmTimer' + d + c + p)))),
+    ...perCyl((c) => H.alarmTimerTag('AlarmTimerNestOpener' + c + 'Retracted')), H.alarmTimerTag('AlarmTimerTopRetainerRetracted'),
     H.dintCommentTag('HMI_Momentary', [[0, 'Extend X Axis'], [1, 'Retract X Axis'], [2, 'Extend Z Axis'], [3, 'Retract Z Axis'], [4, 'Close Gripper'], [5, 'Open Gripper'],
       [6, 'Open Nest'], [7, 'Close Nest'], [8, 'Extend Top Retainer'], [9, 'Retract Top Retainer']]),
   ];
@@ -64,22 +71,25 @@ function build({ S01, S05, TRK, cfg }) {
   const nestNum = first
     ? '[MOVE(' + cfg.sta + ',StaNum) ,MOVE(\\L2_Tracking.p_Data.Station[StaNum].NestNum' + cfg.ab + ',NestNumCurrent) ];'
     : '[MOVE(' + cfg.sta + ',StaNum) MOVE(' + cfg.staPre + ',StaNumPre) ,MOVE(\\L2_Tracking.p_Data.Station[StaNum].NestNum' + cfg.ab + ',NestNumCurrent) MOVE(\\L2_Tracking.p_Data.Station[StaNumPre].NestNum' + cfg.ab + ',NestNumIncoming) ];';
+  const cylRungs = (comment, f) => CYL.map((c, i) => [i === 0 ? comment : '', f(c)]);
+  const xExt = two('XAxis', 'Extended'), xRet = two('XAxis', 'Retracted'), zRet = two('ZAxis', 'Retracted'), zPick = two('ZAxis', 'AtPick'), zPlace = two('ZAxis', 'AtPlace'), nestRet = two('NestOpener', 'Retracted'), nestExt = two('NestOpener', 'Extended');
   const R01 = [
     ['Nest & Station Numbers', nestNum],
-    ['X axis: both cylinders\' switches', 'XIC(i_LeadingXAxisExtended)XIC(i_TrailingXAxisExtended)XIO(i_LeadingXAxisRetracted)XIO(i_TrailingXAxisRetracted)XIC(q_ExtendXAxis)XIO(q_RetractXAxis)OTE(XAxisExtended);'],
-    ['', 'XIC(i_LeadingXAxisRetracted)XIC(i_TrailingXAxisRetracted)XIO(i_LeadingXAxisExtended)XIO(i_TrailingXAxisExtended)XIC(q_RetractXAxis)XIO(q_ExtendXAxis)OTE(XAxisRetracted);'],
-    ['Z axis: retracted on both switches; at the pick the extended switches are made, at the place every switch is off for the place delay', 'XIC(i_LeadingZAxisRetracted)XIC(i_TrailingZAxisRetracted)XIO(i_LeadingZAxisExtended)XIO(i_TrailingZAxisExtended)XIC(q_RetractZAxis)XIO(q_ExtendZAxis)OTE(ZAxisRetracted);'],
-    ['', 'XIO(i_LeadingZAxisRetracted)XIO(i_TrailingZAxisRetracted)XIC(i_LeadingZAxisExtended)XIC(i_TrailingZAxisExtended)XIC(q_ExtendZAxis)XIO(q_RetractZAxis)OTE(ZAxisAtPick);'],
-    ['', 'XIO(i_LeadingZAxisRetracted)XIO(i_TrailingZAxisRetracted)XIO(i_LeadingZAxisExtended)XIO(i_TrailingZAxisExtended)XIC(q_ExtendZAxis)XIO(q_RetractZAxis)TON(ZAxisPlaceDelay,?,?)XIC(ZAxisPlaceDelay.DN)OTE(ZAxisAtPlace);'],
-    ['Nest opener: closed on both switches, opened by delay', 'XIC(i_LeadingNestOpenerRetracted)XIC(i_TrailingNestOpenerRetracted)XIC(q_RetractNestOpener)XIO(q_ExtendNestOpener)OTE(NestOpenerRetracted);'],
-    ['', 'XIO(i_LeadingNestOpenerRetracted)XIO(i_TrailingNestOpenerRetracted)XIC(q_ExtendNestOpener)XIO(q_RetractNestOpener)TON(NestOpenerExtendedDelay,?,?)XIC(NestOpenerExtendedDelay.DN)OTE(NestOpenerExtended);'],
+    // one bit per cylinder per position (Jason, 2026-12-18): the leading and the trailing cylinder each read their own switches
+    ...cylRungs('X axis: one bit per cylinder', (c) => 'XIC(i_' + c + 'XAxisExtended)XIO(i_' + c + 'XAxisRetracted)XIC(q_ExtendXAxis)XIO(q_RetractXAxis)OTE(XAxis' + c + 'Extended);'),
+    ...cylRungs('', (c) => 'XIC(i_' + c + 'XAxisRetracted)XIO(i_' + c + 'XAxisExtended)XIC(q_RetractXAxis)XIO(q_ExtendXAxis)OTE(XAxis' + c + 'Retracted);'),
+    ...cylRungs('Z axis: retracted on the switch; at the pick the extended switch is made, at the place both switches are off for the place delay', (c) => 'XIC(i_' + c + 'ZAxisRetracted)XIO(i_' + c + 'ZAxisExtended)XIC(q_RetractZAxis)XIO(q_ExtendZAxis)OTE(ZAxis' + c + 'Retracted);'),
+    ...cylRungs('', (c) => 'XIO(i_' + c + 'ZAxisRetracted)XIC(i_' + c + 'ZAxisExtended)XIC(q_ExtendZAxis)XIO(q_RetractZAxis)OTE(ZAxis' + c + 'AtPick);'),
+    ...cylRungs('', (c) => 'XIO(i_' + c + 'ZAxisRetracted)XIO(i_' + c + 'ZAxisExtended)XIC(q_ExtendZAxis)XIO(q_RetractZAxis)TON(ZAxis' + c + 'PlaceDelay,?,?)XIC(ZAxis' + c + 'PlaceDelay.DN)OTE(ZAxis' + c + 'AtPlace);'),
+    ...cylRungs('Nest opener: closed on the switch, opened by delay', (c) => 'XIC(i_' + c + 'NestOpenerRetracted)XIC(q_RetractNestOpener)XIO(q_ExtendNestOpener)OTE(NestOpener' + c + 'Retracted);'),
+    ...cylRungs('', (c) => 'XIO(i_' + c + 'NestOpenerRetracted)XIC(q_ExtendNestOpener)XIO(q_RetractNestOpener)TON(NestOpener' + c + 'ExtendedDelay,?,?)XIC(NestOpener' + c + 'ExtendedDelay.DN)OTE(NestOpener' + c + 'Extended);'),
     ['Top retainer: retracted switch, extended by delay', 'XIC(i_TopRetainerRetracted)XIC(q_RetractTopRetainer)XIO(q_ExtendTopRetainer)OTE(TopRetainerRetracted);'],
     ['', 'XIO(i_TopRetainerRetracted)XIC(q_ExtendTopRetainer)XIO(q_RetractTopRetainer)TON(TopRetainerExtendedDelay,?,?)XIC(TopRetainerExtendedDelay.DN)OTE(TopRetainerExtended);'],
     ['Gripper: commanded state plus delay', 'XIC(q_CloseGripper)XIO(q_OpenGripper)TON(CloseGripperDelay,?,?)XIC(CloseGripperDelay.DN)OTE(GripperClosed);'],
     ['', 'XIC(q_OpenGripper)XIO(q_CloseGripper)TON(OpenGripperDelay,?,?)XIC(OpenGripperDelay.DN)OTE(GripperOpened);'],
     ['Tube feeder handshake', 'XIC(' + FEED + 'q_TubeReadyAtPNP)OTE(TubeReady);'],
     ...C.logicInputs({ sides: [cfg.ab], dial: true, nestSides: [{ name: '', ab: cfg.ab }],
-      initialized: 'XIC(ZAxisRetracted)[XIO(HoldingTube) XIC(XAxisRetracted) XIC(GripperOpened) XIC(NestOpenerRetracted) XIC(TopRetainerExtended) ,XIC(HoldingTube) XIC(GripperClosed) ]',
+      initialized: zRet + '[XIO(HoldingTube) ' + two('XAxis', 'Retracted', ' ') + ' XIC(GripperOpened) ' + two('NestOpener', 'Retracted', ' ') + ' XIC(TopRetainerExtended) ,XIC(HoldingTube) XIC(GripperClosed) ]',
       lockoutRungs: [['Lockout', 'XIC(' + C.OP + 'Lockout' + cfg.ab + ')XIO(ManualMode)OTE(Lockout);']],
       dryRunRungs: [['Dry run logic (can add supervisor dry run condition if needed as parallel branch)', '[XIC(' + C.OP + 'DryRun' + cfg.ab + ') ,XIC(g_HMI_DryRun) ]OTE(DryRun);']] }),
     first
@@ -95,30 +105,30 @@ function build({ S01, S05, TRK, cfg }) {
     ['State 4: Start of sequence, wait for the index; holding a tube it re-enters at the top retainer', '[XIC(Status.State[3]) XIC(Initialized) ,XIC(Status.State[40]) ,XIC(Status.State[124]) ]XIC(CycleRunning)XIO(Lockout)MOVE(4,Control.StateReg);'],
     ['State 7: Nest on station, wait for the feeder\'s tube', st(4) + 'XIO(HoldingTube)[' + WAIT + ' XIC(CycleStationA) ,XIC(SS) ]XIC(SS_OK)MOVE(7,Control.StateReg);'],
     ['State 10: A tube ready in the staging and not yet taken, extend Z onto it', st(7) + '[XIC(TubeReady) XIO(p_TubeTaken) ,XIC(DryRun) ]XIC(SS_OK)MOVE(10,Control.StateReg);'],
-    ['State 13: Z at the pick, close the gripper', st(10) + 'XIC(ZAxisAtPick)XIC(SS_OK)MOVE(13,Control.StateReg);'],
+    ['State 13: Z at the pick, close the gripper', st(10) + zPick + 'XIC(SS_OK)MOVE(13,Control.StateReg);'],
     ['State 16: Gripper closed, retract the top retainer; a held tube resumes here once the indexer waits and the nest on station is this station\'s', '[' + st(13) + ' XIC(GripperClosed) ,' + st(4) + ' XIC(HoldingTube) [' + WAIT + ' [XIC(CycleStationA) ,' + unjudged + ' ] ,XIC(SS) ] ]XIC(SS_OK)MOVE(16,Control.StateReg);'],
     ['State 19: Top retainer retracted, retract Z with the tube', st(16) + 'XIC(TopRetainerRetracted)XIC(SS_OK)MOVE(19,Control.StateReg);'],
-    ['State 22: Tube out of the staging, extend X to the nest, extend the top retainer and open the nest', st(19) + 'XIC(ZAxisRetracted)XIC(SS_OK)MOVE(22,Control.StateReg)XIO(SingleDisableTracking)OTL(' + trk('Attempt') + ');'],
-    ['State 25: X extended, top retainer extended and nest open, extend Z into the nest', st(22) + 'XIC(XAxisExtended)XIC(TopRetainerExtended)XIC(NestOpenerExtended)XIC(SS_OK)MOVE(25,Control.StateReg);'],
-    ['State 28: Z at the place, close the nest', st(25) + 'XIC(ZAxisAtPlace)XIC(SS_OK)MOVE(28,Control.StateReg);'],
-    ['State 31: Nest closed, open the gripper', st(28) + 'XIC(NestOpenerRetracted)XIC(SS_OK)MOVE(31,Control.StateReg);'],
+    ['State 22: Tube out of the staging, extend X to the nest, extend the top retainer and open the nest', st(19) + zRet + 'XIC(SS_OK)MOVE(22,Control.StateReg)XIO(SingleDisableTracking)OTL(' + trk('Attempt') + ');'],
+    ['State 25: X extended, top retainer extended and nest open, extend Z into the nest', st(22) + xExt + 'XIC(TopRetainerExtended)' + nestExt + 'XIC(SS_OK)MOVE(25,Control.StateReg);'],
+    ['State 28: Z at the place, close the nest', st(25) + zPlace + 'XIC(SS_OK)MOVE(28,Control.StateReg);'],
+    ['State 31: Nest closed, open the gripper', st(28) + nestRet + 'XIC(SS_OK)MOVE(31,Control.StateReg);'],
     ['State 34: Gripper open, the tube is in the nest, retract Z', st(31) + 'XIC(GripperOpened)XIC(SS_OK)MOVE(34,Control.StateReg)XIO(SingleDisableTracking)' + release + ';'],
-    ['State 37: Z retracted, retract X', st(34) + 'XIC(ZAxisRetracted)XIC(SS_OK)MOVE(37,Control.StateReg);'],
-    ['State 40: Cycle Complete', st(37) + 'XIC(XAxisRetracted)MOVE(40,Control.StateReg);'],
+    ['State 37: Z retracted, retract X', st(34) + zRet + 'XIC(SS_OK)MOVE(37,Control.StateReg);'],
+    ['State 40: Cycle Complete', st(37) + xRet + 'MOVE(40,Control.StateReg);'],
     ...C.r02Tail(),
     ['State 100:Start of initialization sequence, retract Z', 'XIC(Status.State[2])XIO(Initialized)XIC(CycleRunning)XIC(SS_OK)MOVE(100,Control.StateReg);'],
-    ['State 103: Initialization retract X (no tube held)', st(100) + 'XIC(ZAxisRetracted)XIO(HoldingTube)XIC(SS_OK)MOVE(103,Control.StateReg);'],
-    ['State 106: Initialization open the gripper', st(103) + 'XIC(XAxisRetracted)XIC(SS_OK)MOVE(106,Control.StateReg);'],
+    ['State 103: Initialization retract X (no tube held)', st(100) + zRet + 'XIO(HoldingTube)XIC(SS_OK)MOVE(103,Control.StateReg);'],
+    ['State 106: Initialization open the gripper', st(103) + xRet + 'XIC(SS_OK)MOVE(106,Control.StateReg);'],
     ['State 109: Initialization close the nest', st(106) + 'XIC(GripperOpened)XIC(SS_OK)MOVE(109,Control.StateReg);'],
-    ['State 112: Initialization extend the top retainer', st(109) + 'XIC(NestOpenerRetracted)XIC(SS_OK)MOVE(112,Control.StateReg);'],
-    ['State 124: Initialization complete; a held tube stays in the closed gripper', '[' + st(112) + ' XIC(TopRetainerExtended) ,' + st(100) + ' XIC(ZAxisRetracted) XIC(HoldingTube) XIC(GripperClosed) ]MOVE(124,Control.StateReg);'],
+    ['State 112: Initialization extend the top retainer', st(109) + nestRet + 'XIC(SS_OK)MOVE(112,Control.StateReg);'],
+    ['State 124: Initialization complete; a held tube stays in the closed gripper', '[' + st(112) + ' XIC(TopRetainerExtended) ,' + st(100) + ' ' + two('ZAxis', 'Retracted', ' ') + ' XIC(HoldingTube) XIC(GripperClosed) ]MOVE(124,Control.StateReg);'],
     ...C.r02End(),
   ];
 
   const perf = 'XIC(g_MachineBasic.AlwaysOn)StationPerformance(StationPerformance,' + trk('Attempt') + ',' + trk('Success') + ',g_PresetStationPerformLow,g_PresetStationPerformHigh,\\L2_Tracking.p_Data.Station[StaNum].PerformData.Attempts' + cfg.ab + ',\\L2_Tracking.p_Data.Station[StaNum].PerformData.Successes' + cfg.ab + ',\\L2_Tracking.p_Data.Station[StaNum].PerformData.Failures' + cfg.ab + ',\\L2_Tracking.p_Data.Station[StaNum].PerformData.Efficiency' + cfg.ab + ',\\L2_Tracking.p_Data.Station[StaNum].PerformData.HMIColorStatus' + cfg.ab + ');';
   const R03 = [
     ...C.r03Head('XIC(SafetyOK)', [cfg.ab], true),
-    ['Actuators Safe For Index: Z retracted and the nest closed', 'XIC(ZAxisRetracted)XIC(NestOpenerRetracted)OTE(q_ActuatorsSafe);'],
+    ['Actuators Safe For Index: Z retracted and the nest closed', zRet + nestRet + 'OTE(q_ActuatorsSafe);'],
     ['Pause Request To Indexer', 'XIC(Alarm[0].Active)OTE(q_Pause);'],
     ['Holding a tube from the gripper close until the gripper opens (kept through every stop)', '[' + st(13) + ' OTL(HoldingTube) ,XIC(GripperOpened) OTU(HoldingTube) ];'],
     ['Tube taken from the staging until the feeder starts the next one', '[' + st(22) + ' OTL(p_TubeTaken) ,XIO(TubeReady) OTU(p_TubeTaken) ];'],
@@ -142,14 +152,15 @@ function build({ S01, S05, TRK, cfg }) {
   const A = 'AlarmONS.';
   const R20 = [
     [alarms[0], warnAlarm(0, st(7) + 'MOVE(10000,Control.FaultTime)XIC(Status.TimeoutFlt)', A + 0)],
-    [alarms[1], deviceAlarm(1, 'Lockout', 'q_ExtendXAxis', 'XAxisExtended', 'AlarmTimerXAxisExtended', A + 1)],
-    [alarms[2], deviceAlarm(2, 'Lockout', 'q_RetractXAxis', 'XAxisRetracted', 'AlarmTimerXAxisRetracted', A + 2)],
-    [alarms[3], sealedAlarm(3, 'XIO(Lockout) [XIC(q_RetractXAxis) XIC(q_ExtendXAxis) ,XIC(i_LeadingXAxisExtended) XIC(i_LeadingXAxisRetracted) ,XIC(i_TrailingXAxisExtended) XIC(i_TrailingXAxisRetracted) ] TON(AlarmTimerXAxisMisconfigured,?,?) XIC(AlarmTimerXAxisMisconfigured.DN)', A + 3)],
-    [alarms[4], sealedAlarm(4, 'XIO(Lockout) XIC(q_ExtendZAxis) XIO(ZAxisAtPick) XIO(ZAxisAtPlace) TON(AlarmTimerZAxisExtended,?,?) XIC(AlarmTimerZAxisExtended.DN)', A + 4)],
-    [alarms[5], deviceAlarm(5, 'Lockout', 'q_RetractZAxis', 'ZAxisRetracted', 'AlarmTimerZAxisRetracted', A + 5)],
-    [alarms[6], sealedAlarm(6, 'XIO(Lockout) [XIC(q_RetractZAxis) XIC(q_ExtendZAxis) ,XIC(i_LeadingZAxisExtended) XIC(i_LeadingZAxisRetracted) ,XIC(i_TrailingZAxisExtended) XIC(i_TrailingZAxisRetracted) ] TON(AlarmTimerZAxisMisconfigured,?,?) XIC(AlarmTimerZAxisMisconfigured.DN)', A + 6)],
-    [alarms[7], deviceAlarm(7, 'Lockout', 'q_RetractNestOpener', 'NestOpenerRetracted', 'AlarmTimerNestOpenerRetracted', A + 7)],
-    [alarms[8], deviceAlarm(8, 'Lockout', 'q_RetractTopRetainer', 'TopRetainerRetracted', 'AlarmTimerTopRetainerRetracted', A + 8)],
+    // one fault per cylinder (Jason, 2026-12-18): extend, retract and misconfigured for each X and Z cylinder, close for each nest opener cylinder
+    ...CYL.map((c, i) => [alarms[1 + i], deviceAlarm(1 + i, 'Lockout', 'q_ExtendXAxis', 'XAxis' + c + 'Extended', 'AlarmTimerXAxis' + c + 'Extended', A + (1 + i))]),
+    ...CYL.map((c, i) => [alarms[3 + i], deviceAlarm(3 + i, 'Lockout', 'q_RetractXAxis', 'XAxis' + c + 'Retracted', 'AlarmTimerXAxis' + c + 'Retracted', A + (3 + i))]),
+    ...CYL.map((c, i) => [alarms[5 + i], misconfiguredAlarm(5 + i, 'Lockout', 'q_RetractXAxis', 'q_ExtendXAxis', 'i_' + c + 'XAxisExtended', 'i_' + c + 'XAxisRetracted', 'AlarmTimerXAxis' + c + 'Misconfigured', A + (5 + i))]),
+    ...CYL.map((c, i) => [alarms[7 + i], sealedAlarm(7 + i, 'XIO(Lockout) XIC(q_ExtendZAxis) XIO(ZAxis' + c + 'AtPick) XIO(ZAxis' + c + 'AtPlace) TON(AlarmTimerZAxis' + c + 'Extended,?,?) XIC(AlarmTimerZAxis' + c + 'Extended.DN)', A + (7 + i))]),
+    ...CYL.map((c, i) => [alarms[9 + i], deviceAlarm(9 + i, 'Lockout', 'q_RetractZAxis', 'ZAxis' + c + 'Retracted', 'AlarmTimerZAxis' + c + 'Retracted', A + (9 + i))]),
+    ...CYL.map((c, i) => [alarms[11 + i], misconfiguredAlarm(11 + i, 'Lockout', 'q_RetractZAxis', 'q_ExtendZAxis', 'i_' + c + 'ZAxisExtended', 'i_' + c + 'ZAxisRetracted', 'AlarmTimerZAxis' + c + 'Misconfigured', A + (11 + i))]),
+    ...CYL.map((c, i) => [alarms[13 + i], deviceAlarm(13 + i, 'Lockout', 'q_RetractNestOpener', 'NestOpener' + c + 'Retracted', 'AlarmTimerNestOpener' + c + 'Retracted', A + (13 + i))]),
+    [alarms[15], deviceAlarm(15, 'Lockout', 'q_RetractTopRetainer', 'TopRetainerRetracted', 'AlarmTimerTopRetainerRetracted', A + 15)],
     ...C.r20Tail(false),
   ];
   return { PROG, xml: H.programXml(PROG, tags, [{ name: 'R00_Main', rungs: R00 }, { name: 'R01_Inputs', rungs: R01 }, { name: 'R02_StateTransitions', rungs: R02 }, { name: 'R03_StateLogic', rungs: R03 }, { name: 'R20_Alarms', rungs: R20 }]) };

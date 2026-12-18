@@ -80,8 +80,8 @@ const JOB = {
     [/^L2_S04_Dispenser(Upstream|Downstream)$/, [90, 75, 2, 'S10_FlexFeedConveyor follower half (~60 tags / 55 rungs) + Dosaset handshake (~15 / 12) +25 %']],
     // 1163 L2S1 / L2S2 tube PNP (2026-12-18): one pneumatic head per nest side - template S01_PartLoad (90 tags / 77 rungs: two-switch X, Z, gripper by delay,
     // Attempt / PartLoaded / Success, 6 device alarms) + a top retainer and a nest opener in the S06 form (~12 / 8) + the S03 held-tube resume +25 %;
-    // latches = HoldingTube (S03 form) and the p_TubeTaken feeder handshake
-    [/^L2_S0[12]_TubePNP(Upstream|Downstream)$/, [125, 110, 4, 'S01_PartLoad (~90 tags / 77 rungs) + top retainer and nest opener (S06 form, ~12 / 8) + S03 held-tube resume +25 %; latches = HoldingTube, p_TubeTaken']],
+    // latches = HoldingTube (S03 form) and the p_TubeTaken feeder handshake; 0.39: every X, Z and nest opener cylinder has its own position bits and its own faults (Jason, 2026-12-18)
+    [/^L2_S0[12]_TubePNP(Upstream|Downstream)$/, [130, 120, 4, 'S01_PartLoad (~90 tags / 77 rungs) + top retainer and nest opener (S06 form, ~12 / 8) + S03 held-tube resume + one bit and one fault per leading / trailing cylinder (+16 tags / +14 rungs, Jason 1163 0.39, 2026-12-18) +12 %; latches = HoldingTube, p_TubeTaken']],
     // 1163 L2S03 (2026-12-10): the solvent apply head - L2_S06_SoftCapGripper pneumatics for two heads (Z, X, dispenser slide, two nest openers, two grippers)
     // + L2_S04_SpikePNP tracking per nest side with the dip judge; the two dispensers are the L2_S04 programs moved
     [/^L2_S03_SolventGripper$/, [200, 185, 20, 'L2_S06_SoftCapGripper (~75 tags / 65 rungs) + a second head of nest opener and gripper and the X / dispenser slides (S03 form, ~35 / 25) + S04 tracking per nest side with the judge and ConsecFails (~40 / 30) + Z analog zones (~10 / 7) +25 %; latches = held-tube memories (2), Dipped, dip-complete per side (2), single step']],
