@@ -77,7 +77,7 @@ function build({ S01, S05, TRK, cfg }) {
     ['', 'XIO(i_TopRetainerRetracted)XIC(q_ExtendTopRetainer)XIO(q_RetractTopRetainer)TON(TopRetainerExtendedDelay,?,?)XIC(TopRetainerExtendedDelay.DN)OTE(TopRetainerExtended);'],
     ['Gripper: commanded state plus delay', 'XIC(q_CloseGripper)XIO(q_OpenGripper)TON(CloseGripperDelay,?,?)XIC(CloseGripperDelay.DN)OTE(GripperClosed);'],
     ['', 'XIC(q_OpenGripper)XIO(q_CloseGripper)TON(OpenGripperDelay,?,?)XIC(OpenGripperDelay.DN)OTE(GripperOpened);'],
-    ['Tube feeder handshake', 'XIC(' + FEED + 'q_TubeReady)OTE(TubeReady);'],
+    ['Tube feeder handshake', 'XIC(' + FEED + 'q_TubeReadyAtPNP)OTE(TubeReady);'],
     ...C.logicInputs({ sides: [cfg.ab], dial: true, nestSides: [{ name: '', ab: cfg.ab }],
       initialized: 'XIC(ZAxisRetracted)[XIO(HoldingTube) XIC(XAxisRetracted) XIC(GripperOpened) XIC(NestOpenerRetracted) XIC(TopRetainerExtended) ,XIC(HoldingTube) XIC(GripperClosed) ]',
       lockoutRungs: [['Lockout', 'XIC(' + C.OP + 'Lockout' + cfg.ab + ')XIO(ManualMode)OTE(Lockout);']],
